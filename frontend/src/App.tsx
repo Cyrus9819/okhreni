@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, Check, ChevronDown, Dumbbell, Instagram, Menu, Search, ShieldCheck, ShoppingBag, Truck, X } from 'lucide-react'
+import { Activity, ArrowRight, Check, ChevronDown, Dumbbell, Menu, Search, ShieldCheck, ShoppingBag, Truck, X } from 'lucide-react'
 import { api } from './api'
 import type { Product, User, Order } from './types'
 
