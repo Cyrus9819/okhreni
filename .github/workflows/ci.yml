@@ -25,4 +25,5 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: npm ci
+      - run: node --experimental-strip-types --test catalog.test.mjs
       - run: npm run build
