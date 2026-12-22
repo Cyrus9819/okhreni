@@ -1,5 +1,13 @@
 # Production readiness checklist
 
+Use the [release gates](../project-docs/TEST_PLAN.md) and [decision register](../project-docs/DECISIONS_AND_OPEN_QUESTIONS.md). The original provider steps below apply before activating each selected wallet. Notification channels remain open. No pilot or production approval is implied.
+
+- [ ] Record pilot payment approval. Demonstrate backend rejection of unavailable methods and disabled wallet labels.
+- [ ] Demonstrate reservation expiry, logout grace, stock reconciliation and cancellation release under concurrency.
+- [ ] Demonstrate manual delivery confirmation, hold enforcement, audited exceptions and actual dispatch history.
+- [ ] Review cancellation, returns, replacement and refund policies for applicable Nepalese requirements.
+- [ ] Verify permission boundaries, approved English content and assets, staging acceptance, restore and rollback.
+
 - [ ] Set unique high-entropy SECRET_KEY and database credentials.
 - [ ] Restrict CORS to the production frontend origin.
 - [ ] Add HTTPS, secure cookie/token strategy and rate limits.

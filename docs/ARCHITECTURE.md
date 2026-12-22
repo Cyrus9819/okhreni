@@ -1,5 +1,9 @@
 # Architecture
 
+## Implementation snapshot and target
+
+The flow below describes existing source, without runtime verification. For the approved target see [requirements](../project-docs/REQUIREMENTS.md) and [architecture](../project-docs/ARCHITECTURE.md). Mandatory checkout login aligns with pilot scope. Fixed delivery fees and order-time deductions are implementation choices under review. Wallet orders can consume stock despite missing payment integrations. The current status update bypasses the required hold. Timed reservations, manual delivery confirmation, recorded exceptions, cancellation release and return requests remain implementation gaps.
+
 The browser-based React application calls the FastAPI REST API. FastAPI validates request data with Pydantic, applies authentication/authorization dependencies, and delegates order creation to a service. SQLAlchemy persists records in PostgreSQL.
 
 ## Order flow
