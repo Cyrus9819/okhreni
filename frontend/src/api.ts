@@ -1,3 +1,4 @@
+import * as catalog from './catalog'
 import type { Product, User, Order } from './types'
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
 export function token(){ return localStorage.getItem('okhreni_token') }
@@ -10,8 +11,25 @@ async function request<T>(path:string, options:RequestInit = {}):Promise<T>{
   if(res.status===204) return undefined as T
   return res.json()
 }
+const missingProduct = Symbol()
+async function publicGet(path: string, signal: AbortSignal): Promise<unknown> {
+  const response = await fetch(API + path, { signal, credentials: 'omit', cache: 'no-store' })
+  if (response.status === 404 && path.startsWith('/products/')) return missingProduct
+  if (!response.ok) throw Error('Catalogue request failed')
+  return response.json()
+}
+
 export const api = {
-  products:(q='')=>request<Product[]>(`/products${q?`?q=${encodeURIComponent(q)}`:''}`),
+  products: async (q='', signal = new AbortController().signal) =>
+    catalog.products(await publicGet('/products' + (q ? '?q='+encodeURIComponent(q) : ''), signal)),
+  categories: async (signal: AbortSignal) => catalog.categories(await publicGet('/categories', signal)),
+  product: async (id: number, signal: AbortSignal) => {
+    const value = await publicGet('/products/'+id, signal)
+    if (value === missingProduct) return null
+    const item = catalog.product(value)
+    if (item.id !== id) throw Error('Unexpected product')
+    return item.is_active ? item : null
+  },
   login:(email:string,password:string)=>request<{access_token:string;user:User}>('/auth/login',{method:'POST',body:JSON.stringify({email,password})}),
   register:(full_name:string,email:string,phone:string,password:string)=>request<{access_token:string;user:User}>('/auth/register',{method:'POST',body:JSON.stringify({full_name,email,phone,password})}),
   me:()=>request<User>('/auth/me'),
