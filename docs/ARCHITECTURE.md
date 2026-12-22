@@ -25,3 +25,89 @@ The browser-based React application calls the FastAPI REST API. FastAPI validate
 - JWT identifies the user; admin endpoints check role server-side.
 - Product price, stock and totals are calculated on the backend.
 - Payment success must never be inferred from a client redirect.
+
+## Canonical catalogue categories
+
+The storefront resolves each slug to the actual database ID. IDs can differ across environments.
+
+| Name | Slug |
+| --- | --- |
+| Pull-up Equipment | `pull-up-equipment` |
+| Parallettes | `parallettes` |
+| Dip Equipment | `dip-equipment` |
+| Resistance Training | `resistance-training` |
+| Gymnastics Equipment | `gymnastics-equipment` |
+| Accessories | `accessories` |
+
+An authorised developer can initialize an already migrated PostgreSQL database.
+Verify the target `DATABASE_URL` first. From `backend/` with the backend environment active, run
+
+```sh
+python -m app.seed_categories
+```
+
+This explicit command inserts only missing pairs in one transaction. A conflicting
+name or slug aborts the operation. Review the reported row and its product links
+before retrying. The legacy Training Equipment (`training-equipment`) row stays
+intact because existing products may reference it. Product classification requires
+owner approval. Empty groups are expected until products are assigned.
+The separate `python -m app.seed` command creates demo products and an admin in
+development and is unnecessary for category initialization.
+
+### Catalogue contract and local checks
+
+The API lists categories by name and active products newest first. Products with
+equal creation timestamps have no defined tie order. The optional `q` filter
+matches product names using SQL ILIKE. The storefront also searches descriptions
+locally. A category filter uses the exact slug. Empty and unknown categories
+both return HTTP 200 with an empty list. Active uncategorised products remain
+in the unfiltered list. Missing and archived details return HTTP 404.
+
+From `backend/`, run `python -m pytest -q -k 'not postgres'` for the health
+check, connection guards and in-memory SQLite contract cases. These tests
+apply the existing Alembic migration to a fresh in-memory database. They
+require neither a running database nor the category initialization command.
+
+### PostgreSQL checks in CI
+
+The backend job runs `pytest -q` against a disposable PostgreSQL 16 service.
+Before CI runs, a repository administrator must provision the Actions secret
+`CI_POSTGRES_PASSWORD` with a unique, non-production, single-line test password.
+GitHub passes it to the service as `POSTGRES_PASSWORD` and to pytest as
+`TEST_DATABASE_PASSWORD`. The job generates a separate ephemeral application
+signing key. Runs without access to the secret (including untrusted fork PRs)
+cannot start the service. Never use production credentials or grant untrusted
+code access to secrets.
+
+For an authorised local full run, use a fresh disposable service only. Supply
+the following through a trusted process launcher or secret manager to
+both the service and the test process as appropriate. Keep secrets out of
+tracked files, command arguments, logs and shell history.
+
+- Configure the service role `okhreni_test` and database `okhreni_catalog_test`.
+  Give the role schema creation rights in that database.
+- Set `TEST_DATABASE_USER` to that role. Supply the same raw password to the
+  service and test process using the variables above. Do not percent-encode it.
+- Set `TEST_DATABASE_URL` to the credential-free endpoint
+  `postgresql+psycopg://127.0.0.1:<mapped-port>/okhreni_catalog_test`.
+  Use the assigned loopback port in 1–65535 excluding 5432. Query parameters
+  and embedded credentials are rejected. SQLAlchemy constructs its connection
+  URL from separate fields at runtime.
+- Run `python -m pytest -q` from `backend/`. The application `DATABASE_URL` is
+  never a fallback and its database name must differ from the test name.
+
+Psycopg can resolve the network address independently of the URL host. Before
+engine creation the fixture rejects nonempty PGHOST, PGHOSTADDR, PGPORT,
+PGSERVICE, PGSERVICEFILE, PGSYSCONFDIR, PGDATABASE, PGUSER and PGOPTIONS.
+It explicitly pins libpq hostaddr to 127.0.0.1 and checks the connected database
+and role before creating anything. Run only on a trusted runner where the
+mapped port belongs to the disposable service. Loopback and matching names
+cannot establish that a port is free of forwarding or that a database is disposable.
+
+Each PostgreSQL case creates a unique schema in a fixture-owned transaction.
+Alembic uses that connection. The tests check the active schema, migrated
+tables, version record and transaction identity. FastAPI uses a session with
+savepoints. Teardown rolls back the outer transaction and checks that the
+schema and migrated tables are absent. This depends on transactional migrations
+that respect the search path. Review any future autocommit or explicitly
+schema-qualified operations before including them in this test setup.
