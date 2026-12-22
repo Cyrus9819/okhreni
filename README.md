@@ -1,0 +1,87 @@
+# OKHRENI — Full-stack commerce MVP
+
+A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + TypeScript + Vite, FastAPI, SQLAlchemy, PostgreSQL, Alembic and Docker Compose.
+
+## What is included
+- Responsive storefront with category/search filtering, product detail, cart and checkout.
+- FastAPI endpoints for products, categories, registration/login, orders and admin operations.
+- JWT authentication with customer/admin roles and password hashing.
+- Stock-aware order creation in a database transaction.
+- Admin product and order management.
+- PostgreSQL schema and Alembic migration.
+- Pytest backend tests and GitHub Actions CI.
+- Payment-provider adapter boundary for eSewa/Khalti. Live payment is intentionally disabled until merchant credentials and current provider specifications are configured.
+
+## Run locally (Docker)
+1. Install Docker Desktop.
+2. Copy `.env.example` to `.env`. Change `SECRET_KEY` and the admin password.
+3. Run:
+   ```bash
+   docker compose up --build
+   ```
+4. Open storefront: http://localhost:5173
+5. API docs: http://localhost:8000/docs
+6. Seed demo data and admin:
+   ```bash
+   docker compose exec backend python -m app.seed
+   ```
+   Admin login defaults are in `.env.example`. Change them before use.
+
+## Run without Docker
+Backend (Python 3.11+):
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example .env
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
+```
+Frontend:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Set `VITE_API_URL=http://localhost:8000/api` in `frontend/.env`.
+
+## Important production checklist
+This is a locally runnable MVP, not a production launch. Before public launch:
+- Replace all secrets; use managed secret storage and HTTPS.
+- Configure allowed CORS origins and a production database.
+- Confirm business registration and merchant onboarding.
+- Implement and test current eSewa/Khalti server-side verification using merchant credentials and official current API docs. Do not mark orders paid from a browser redirect alone.
+- Add email/SMS notifications, rate limiting, backups, observability, privacy/terms, refund and delivery policies.
+- Review security, accessibility, tax and consumer requirements.
+- Deploy to a secured production environment. No AWS deployment is included.
+
+## Payment safety
+Orders created through the included checkout are `pending_payment` for online payment and `pending_confirmation` for cash on delivery. The payment module deliberately refuses to claim a payment is verified. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
+
+## Roles
+- `customer`: browse and place orders; view own orders.
+- `admin`: manage products and all orders.
+
+## Project structure
+```text
+okhreni/
+├── backend/
+│   ├── app/
+│   │   ├── api/       # API routes
+│   │   ├── core/      # settings, security
+│   │   ├── db/        # session and base
+│   │   ├── models/    # SQLAlchemy models
+│   │   ├── schemas/   # Pydantic schemas
+│   │   ├── services/  # order/payment logic
+│   │   ├── main.py
+│   │   └── seed.py
+│   ├── alembic/
+│   ├── tests/
+│   └── requirements.txt
+├── frontend/
+│   └── src/
+├── docker-compose.yml
+└── .github/workflows/ci.yml
+```
