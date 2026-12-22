@@ -7,15 +7,34 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: okhreni_test
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          POSTGRES_DB: okhreni_catalog_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U okhreni_test -d okhreni_catalog_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r backend/requirements.txt
-      - run: cd backend && pytest -q
+      - name: Run backend and PostgreSQL catalogue tests
+        working-directory: backend
         env:
-          DATABASE_URL: sqlite:///./ci.db
-          SECRET_KEY: ci-test-secret
+          TEST_DATABASE_URL: postgresql+psycopg://127.0.0.1:${{ job.services.postgres.ports[5432] }}/okhreni_catalog_test
+          TEST_DATABASE_USER: okhreni_test
+          TEST_DATABASE_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+          DATABASE_URL: sqlite://
+        run: |
+          SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')" pytest -q
   frontend:
     runs-on: ubuntu-latest
     defaults:
