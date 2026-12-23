@@ -72,3 +72,6 @@ Desktop.ini
 *.pfx
 .npmrc
 .netrc
+
+# Development product photography
+.okhreni-media/

@@ -112,6 +112,65 @@ claim prevents an administrator token being reused as a customer token after
 demotion. Existing administrator tokens without that claim require a new login.
 Never restore session digests or disable the triggers during routine account work.
 
+## Using the dashboard
+
+After [provisioning](#operator-access), open `/admin` on the storefront origin
+and sign in with the provisioned email and password. Reloading clears the
+in-memory session. Sign out to revoke it on the server. Expiry clears the
+editor, including unsaved work. Revocation is detected on the next request.
+
+Search by product name, filter by category or status and page through results.
+Select **New product** or open an existing row. Enter the approved product name,
+unique lowercase hyphenated slug and positive whole NPR price. Choose a primary
+photo to upload and preview it. Save the draft, then review the server's
+publication issues. Complete the description and canonical category and save
+again before choosing **Publish**. Verify the result in the storefront.
+Saving edits to a published product changes its public content immediately.
+Use **Unpublish** first to stage revisions. **Archive** permanently locks the
+record. Stock is read-only and new drafts start at zero.
+
+For conflicts, copy any unsaved changes before discarding and reloading.
+Reconcile against the new revision. After an interrupted write, inspect the
+saved record before retrying.
+
+## Product photographs
+
+Use only owner-approved, properly licensed photographs intended for public
+distribution. Choosing a photo sends the raw bytes to `POST /api/admin/media`
+with the admin bearer token and `image/jpeg`, `image/png` or `image/webp`
+as Content-Type. No multipart wrapper or filename is required. Maximum input
+and processed size is 5 MiB. Single frame only, up to 16 million pixels.
+The API decodes, applies orientation and encodes fresh WebP pixels without
+source metadata. A 201 response contains `image_url` under `/media/`.
+Unsupported types return 415, invalid images 422 and oversized bodies 413.
+
+The preview uses public `GET /media/{name}` with a random 32-hex WebP filename.
+Anyone with the URL can see the image even before publication or after archive.
+Only saving the product assigns the image. Failed or abandoned edits can leave
+unreferenced files. Removal detaches the reference without deleting shared
+objects. Retain originals separately and check all references before any
+manual cleanup. Route older approved media paths separately if needed.
+
+- **Local** — Set backend `APP_ENV=development` or `test` and
+  `MEDIA_STORAGE=local`. Use a private writable `MEDIA_DIRECTORY` outside
+  public assets (default `.okhreni-media` relative to the backend process).
+  The Vite dev and preview servers forward `/media/` to
+  `MEDIA_PROXY_TARGET` (default `http://localhost:8000`, Compose uses the
+  backend service). Container storage is disposable. Use the host workflow
+  with persistent storage for local onboarding.
+- **Production** — Set `MEDIA_STORAGE=s3`, `MEDIA_BUCKET`, `MEDIA_REGION`
+  and optionally `MEDIA_ENDPOINT` for a compatible HTTPS endpoint.
+  Supply a workload role or the backend SDK's credential chain, never frontend
+  variables. Require a private bucket, SigV4, conditional writes and scoped
+  GetObject and PutObject access under `products/`. Media operations return
+  503 when production storage is missing or unavailable. Other catalogue
+  operations remain available. Test upload and readback in staging before use.
+  Confirm provider costs, retention, backups and restoration before deployment.
+- **Routing** — Build with `VITE_API_URL=/api` behind HTTPS, serve the SPA
+  for `/admin` and forward `/api/` and generated `/media/` URLs to FastAPI
+  before the SPA fallback. Apply request size, timeout and rate limits at
+  the edge. Do not log authorization headers or request bodies.
+
 ## Dashboard authentication
 
 1. Submit JSON `email` and `password` to `POST /api/auth/login`. The existing response
@@ -227,16 +286,16 @@ the product valid. Publication refuses legacy fields that would change during no
 **Admin compatibility change:** write bodies reject stock, is_active, timestamps,
 IDs and other undeclared fields. Use the lifecycle endpoints. New items have zero
 stock. Existing stock is untouched, including on PUT. Zero-stock published products
-remain visible as unavailable. No inventory management or media upload is included.
+remain visible as unavailable. Inventory management remains separate.
 Only optional root-relative /media/ paths with simple ASCII filenames and lowercase
 jpg, jpeg, png, webp or avif extensions are accepted. The API never fetches URLs.
-It cannot verify content, rights or asset existence. The owner must approve actual
+A product write validates the path only. It cannot verify rights or asset existence. The owner must approve actual
 products, prices, imagery and any claims before publication. No requirements for
 variants, ratings, mandatory photos or minimum stock were inferred.
 
 Expect 401 for missing/invalid authentication, 403 for non-admins, 404 for absent
 items, 409 for duplicate slugs or locked records and 422 for invalid inputs.
-The dashboard should refetch a product after a conflicting operation.
+After a revision conflict the dashboard offers an explicit reload.
 
 ## Verification
 
@@ -245,3 +304,41 @@ Set `APP_ENV=test` for local checks. Run `python -m pytest -q -k 'not postgres'`
 `python -m pytest -q` with the dedicated test service. The migration compatibility
 test inserts synthetic rows at revision 0001 before upgrading in the same isolated
 transaction. No real database, seed command or operator credentials are required.
+
+From `frontend/`, run `node --experimental-strip-types --test catalog.test.mjs`
+and `npm run build`. Set `CHROME_BIN` to a local Chrome executable and run
+`node --test admin.test.mjs storefront.test.mjs` to exercise both production
+bundles with simulated API responses. Browser tests skip without that variable.
+The backend tests use temporary local storage and a mocked S3 client.
+
+## Local Task 05 rehearsal
+
+The local development database has a one-time owner-authorized batch of 15
+published examples and one archived lifecycle check. These are not supplier
+records. All 15 remain illustrative. The database, API and admin dashboard
+retain the `demo05-` slugs, `(Demo)` name suffixes and provisional descriptions.
+The customer storefront removes the Demo labels for display only. Product
+details still explain that the photo, price and stock are illustrative and
+the item is not for sale. See [photo sources](PHOTOGRAPHY.md#local-task-05-rehearsal-catalogue).
+Do not deploy this database or use it for real orders.
+
+The import ran through the catalogue and media services under the sole active
+administrator grant. It required development mode, the expected PostgreSQL
+database and schema version, the six canonical categories and an empty product
+table under a write lock. Repeating the batch with the same slug set is a no-op.
+Other nonempty catalogues fail closed. Only the newly created zero-stock drafts
+received provisional quantities, recorded as demo_stock events. This does not
+enable stock editing in the dashboard. The extra check record was published,
+unpublished and archived inside one transaction, never publicly visible.
+
+To retire the examples, find each (Demo) product in /admin, verify its slug,
+unpublish and archive it. Keep the archived rehearsal row and history. Create
+new drafts for genuine items with owner-approved photos and prices. Do not
+reuse provisional quantities or delete shared images. Real stock needs a
+separate approved process.
+
+Keep the local signing key in the ignored root environment file. Ordinary
+restarts retain it. The local backend stores images inside the container.
+Before recreating it, back up new media and restore missing files to the same
+media directory without overwriting newer files. The original 15 WebPs are
+also copied under the ignored host directory backend/.okhreni-media/.

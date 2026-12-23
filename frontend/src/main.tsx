@@ -1,5 +1,10 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import Storefront from './Storefront'
-import './storefront.css'
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><Storefront /></React.StrictMode>)
+
+async function mount() {
+  const admin = /^\/admin\/?$/.test(location.pathname)
+  const { default: Page } = admin ? await import('./admin/Admin') : await import('./Storefront')
+  ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><Page /></React.StrictMode>)
+}
+
+void mount()
