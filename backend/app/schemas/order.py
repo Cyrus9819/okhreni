@@ -1,12 +1,20 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
+
+
 class OrderLineIn(BaseModel):
-    product_id: int
-    quantity: int = Field(gt=0, le=30)
+    product_id: int = Field(strict=True, gt=0, le=2147483647)
+    quantity: int = Field(strict=True, gt=0, le=30)
+
+
 class OrderCreate(BaseModel):
     items: list[OrderLineIn] = Field(min_length=1)
     payment_method: str
     delivery_address: str = Field(min_length=8, max_length=500)
     customer_phone: str = Field(min_length=7, max_length=30)
+
+
 class OrderItemOut(BaseModel):
     product_id: int
     product_name: str
@@ -14,8 +22,11 @@ class OrderItemOut(BaseModel):
     quantity: int
     line_total_npr: int
     model_config = {"from_attributes": True}
+
+
 class OrderOut(BaseModel):
     id: int
+    created_at: datetime
     order_number: str
     status: str
     payment_method: str

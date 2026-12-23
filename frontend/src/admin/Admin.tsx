@@ -1,3 +1,4 @@
+import Inventory from './Inventory'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, LockKeyhole, LogOut, PackageOpen, Plus, Search } from 'lucide-react'
 import { useResource } from '../useResource'
@@ -85,15 +86,18 @@ const initial = {page:0, q:'', category:'', status:''}
 
 function Dashboard({api}: {api: Client}) {
   const categories = useResource(api.categories)
+  const [inventory,showInventory] = useState(false)
   const [selection, select] = useState<Selection>(null)
   const [filters,setFilters] = useState<Filters>(initial)
   const [notice,setNotice] = useState('')
   useEffect(() => { document.querySelector<HTMLElement>('h1')?.focus() }, [selection])
   if (categories.status !== 'ready') return <Loading failed={categories.status==='error'} retry={categories.retry}/>
+  if (inventory) return <Inventory api={api} categories={categories.data} back={()=>showInventory(false)}/>
   return selection === null ? <>
     <div className="split">
       <div><small>Admin dashboard</small><h1 tabIndex={-1}>Products</h1></div>
-      <button onClick={()=>select('new')}><Plus/>New product</button>
+      <div className="actions"><button className="outline" onClick={()=>showInventory(true)}>Inventory</button>
+        <button onClick={()=>select('new')}><Plus/>New product</button></div>
     </div>
     {notice && <p role="status">{notice}</p>}
     <form className="filters" onSubmit={event=>{

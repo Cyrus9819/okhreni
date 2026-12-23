@@ -62,6 +62,11 @@ class Product(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     price_npr: Mapped[int] = mapped_column(Integer)
     stock: Mapped[int] = mapped_column(Integer, default=0)
+    low_stock_threshold: Mapped[int] = mapped_column(
+        Integer,
+        CheckConstraint("low_stock_threshold >= 0", name="ck_threshold"),
+        server_default="5",
+    )
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime | str] = mapped_column(

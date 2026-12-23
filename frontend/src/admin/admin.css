@@ -95,3 +95,8 @@ form>p,.issues { display:block; margin-top:14px }
   .filters { grid-template-columns:1fr }
   .split { margin-bottom:20px }
 }
+.stock-in { background:#dfefe3; color:#22523d }
+.stock-low { background:#f9eacb; color:#714406 }
+.stock-out { background:#fbeaec; color:var(--wine) }
+.history { display:grid; gap:16px; margin-top:32px }
+.history .panel { padding:18px }

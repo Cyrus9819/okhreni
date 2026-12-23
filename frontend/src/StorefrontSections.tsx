@@ -67,6 +67,7 @@ export function Header({ target, ...search }: SearchProps & {target:string}) {
       <a href="#shop" aria-current={target==='shop'?'page':undefined}>Shop all</a>
       <a href="#categories" aria-current={target==='categories'?'page':undefined}>Categories</a>
       <a href="#story" aria-current={target==='story'?'page':undefined}>Our story</a>
+      <a href="/account">Account</a>
     </nav>
     <div className="tools">
       <ProductSearch {...search}/>

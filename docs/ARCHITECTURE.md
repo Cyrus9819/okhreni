@@ -2,9 +2,19 @@
 
 ## Public storefront
 
-`frontend/src/main.tsx` loads the storefront except at `/admin` and `/admin/`. It reads the public FastAPI products, categories and individual product endpoints without a bearer token. Category links use the six R3 slugs. Unmapped records remain in All equipment. Image URLs resolve against the storefront and must share its origin.
+`frontend/src/main.tsx` loads the storefront except at `/admin` and `/account` (optional trailing slash). It reads the public FastAPI products, categories and individual product endpoints without a bearer token. Category links use the six R3 slugs. Unmapped records remain in All equipment. Image URLs resolve against the storefront and must share its origin.
 
-The legacy `App.tsx` and its stylesheet are retained as inactive source. Account, cart, checkout, payment and legacy admin interfaces have no public route in this build. Reconnecting them requires separate approval. This UI boundary does not change backend route access or replace server-side authorization.
+The legacy `App.tsx` and its stylesheet are retained as inactive source. Legacy account, cart, checkout, payment and legacy admin interfaces have no public route in this build. Reconnecting them requires separate approval. This UI boundary does not change backend route access or replace server-side authorization.
+
+## Customer accounts and inventory
+
+[Task 06 operations and API](ACCOUNTS_INVENTORY.md) covers revision 0005,
+session boundaries, stock transactions and browser testing. The new account
+entry and catalogue dashboard share a memory-only HTTP client. The server
+uses the original users, auth routes, login buckets and order ownership.
+Customer writes serialize on the authenticated owner. Inventory writes
+serialize on product rows and record a movement in the same transaction.
+Catalogue revisions remain independent of stock.
 
 ## Catalogue administration
 
@@ -28,7 +38,7 @@ The browser-based React application calls the FastAPI REST API. FastAPI validate
 2. Customer submits product IDs, quantities, delivery details and payment method.
 3. Backend reloads prices and stock from the database (never trusts browser prices).
 4. Backend locks selected product rows, checks stock, computes totals and creates order/items in one transaction.
-5. Stock is decremented only if the order transaction commits.
+5. The stock debit and its system movement commit with the order.
 6. Online payment remains unpaid/pending until a future provider verification endpoint validates it server-to-server.
 
 ## Trust boundaries

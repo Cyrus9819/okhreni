@@ -1,0 +1,147 @@
+# Customer accounts and inventory
+
+## Upgrade and recovery
+
+The API and both dashboards require `0005_inventory_accounts`. For an existing
+installation follow the [backup and recovery checklist](CATALOGUE.md#recovery-checklist).
+Preserve container-local media separately before any container recreation.
+Compose starts migrations automatically when starting the backend. Do not start
+it against an unverified target. Pause writers, verify the database identity,
+back up and test a restore. Compare the following read-only result before and
+after migration. Use the same PostgreSQL client time zone and date settings.
+
+```sql
+SELECT count(*), count(*) FILTER (WHERE is_active),
+       count(*) FILTER (WHERE archived_at IS NOT NULL),
+       md5(string_agg((to_jsonb(p) - 'low_stock_threshold')::text, ',' ORDER BY id))
+FROM products p;
+```
+
+From backend with the approved environment run `alembic current`, then
+`alembic upgrade head` and `alembic current`. Check the new head, dashboard,
+address and history permissions before resuming traffic. No product seed,
+account reassignment or opening movements are needed. DDL requires table
+locks and permission to create indexes, a function and a trigger. Migration
+is forward-only. Coordinate a forward repair or restore a verified backup
+to a separate target with compatible application code and reconciliation.
+Never roll back by dropping the ledger or revocation state.
+
+## Identity and accounts
+
+Open `/account` from the storefront. Registration signs the customer in.
+Enter the password twice in the browser. The profile shows the registered
+email and lets the owner change their name. Saved addresses carry individual
+recipient phone numbers. Email changes, verification and password reset are
+unavailable. Order history displays genuine records or an empty state.
+
+All paths below include the API prefix. Submit JSON bodies. Protected routes
+require the Authorization bearer header. See FastAPI `/docs` for response shapes.
+
+| Method and path | Contract |
+| --- | --- |
+| POST /api/auth/register | full_name, email, password and optional phone. Returns 201, token and customer. Duplicate email returns 409. Extra registration keys are ignored for compatibility and cannot assign permissions. |
+| POST /api/auth/login?audience=customer | email and password. The dashboard requests audience=admin. A mismatch returns the same 401 as bad credentials. Omitting audience preserves the legacy login API. |
+| GET /api/customer/profile | Current customer only. Existing /api/auth/me still supports both roles. |
+| PATCH /api/customer/profile | full_name only |
+| POST /api/customer/password | current_password and new_password. Success returns 204 and revokes all customer sessions. |
+| POST /api/customer/logout | 204, ends all sessions for this customer. /api/auth/logout remains admin-only. |
+| GET, POST /api/customer/addresses | List own addresses, or create one with the fields below (201). |
+| PUT, DELETE /api/customer/addresses/{id} | Replace the address fields, or remove the address (204). Unknown and other owners' IDs return 404. |
+| PUT /api/customer/addresses/{id}/default | Select an owned address, no body. |
+| GET /api/orders/mine | Customer only. Newest first with optional offset and limit (1–100). Omitting limit retains the old full list. Includes created_at, order_number, status, totals and snapshot items. |
+
+Registration lowercases validated email, uses the existing unique users.email
+constraint and catches racing inserts. The 409 reveals registration status.
+New passwords require 15 characters minimum, at most 72 UTF-8 bytes, no NUL
+and some non-whitespace. Existing salted bcrypt and shared per-IP and per-email
+login buckets remain in use. Registration and password changes use separate
+budgets (30 per peer, 8 per email per minute, counting successes too). Review
+proxy trust before launch. Never log credentials or authorization headers.
+
+Customer JWTs carry a version checked against users.session_version (default
+zero) and the active customer role on every request. Logout increments it.
+The database trigger advances it on password, role and active-state changes.
+Unversioned customer tokens require a fresh login. Admin sessions retain their
+grant and digest checks. Password verification and hashing run outside the
+transaction, followed by a locked identity recheck before a password change.
+
+The current API uses explicit bearer headers and credential-free CORS. Both
+interfaces keep tokens only in memory, omit cookies and stop pending session
+requests when signed out. Reload or leaving the page clears local access.
+Use Sign out to revoke server access. If the request fails the token may work
+until expiry (customer default 60 minutes via ACCESS_TOKEN_EXPIRE_MINUTES).
+There is no automatic browser credential to send in a cross-site form.
+Memory tokens still require protection against injected scripts. Require
+HTTPS, a restrictive script policy, exact trusted CORS origins and protected
+logs. A persistent HttpOnly cookie would require a coordinated origin, CSRF
+and session transport change. No browser storage or new cookie flow is used.
+
+customer_addresses references users.id. Send recipient, phone (8–10 digits,
+optional 0 or +977 prefix), province, district, municipality, ward (integer
+1–99), locality and optional instructions. These are format checks, not a
+government address registry. The first address becomes default. Deleting
+the default promotes the oldest remaining ID. An owner row lock serializes
+changes and a partial unique index limits defaults to one per user. The
+existing orders.user_id is a required foreign key. No guest backfill or email
+matching occurs. An owner/date/ID index and batched item loading support
+history. Profile and address changes never rewrite order snapshots.
+
+## Inventory operations
+
+From Products choose Inventory. Filter by product name, category or stock
+state. Open a row to review history, adjust stock or set the low threshold.
+Product IDs identify items. Archived items are read-only. A new draft has
+zero stock. The default threshold of 5 is an adjustable starting value.
+At zero the state is out, positive stock up to and including the threshold
+is low, and greater quantities are in stock. A zero threshold disables low
+warnings. Negative legacy balances display as out and need correction.
+
+| Method and path | Contract |
+| --- | --- |
+| GET /api/admin/inventory | q, category slug, status (in, low, out), offset and limit. Shows publication, current units, threshold and latest movement time. |
+| POST /api/admin/inventory/{product_id}/adjustments | kind (increase, decrease, set), integer quantity and mandatory reason up to 500 characters. For set, expected_stock is required and a stale value returns 409. Returns the movement (201). |
+| PUT /api/admin/inventory/{product_id}/threshold | low_stock_threshold, integer 0–2147483647. No quantity change or movement. |
+| GET /api/admin/inventory/movements | Optional product_id and kind (including order), sort asc or desc by date then ID, offset and limit. |
+
+Both lists default to 50 results and accept 1–100. All four operations require
+an active administrator grant. Review the confirmation before submitting.
+Increase and decrease apply positive deltas in the requested direction to
+the latest locked balance, so the actual result may differ from the preview.
+Set corrects to an absolute quantity. No-ops, non-integers, negative outcomes
+and integer overflow fail validation. If a response is lost, inspect history
+before retrying. A second accepted adjustment is a separate movement.
+
+inventory_movements references products and either the acting user or the
+originating order for a system debit. Checks enforce movement direction,
+balance arithmetic and actor type. Date/ID and product/date/ID indexes support
+history. Stock and exactly one movement per changed product commit together.
+The original order service also records its existing deductions. History has
+no edit or delete route. Correct mistakes with a new reasoned movement.
+Restrict direct database writes and protect backups. The ledger is not
+tamper-proof against database operators.
+
+## Local verification
+
+Use the existing [isolated PostgreSQL setup](ARCHITECTURE.md) and the backend
+virtual environment for the complete pytest run. Without a disposable service
+use only the SQLite subset. From backend run
+`APP_ENV=test DATABASE_URL=sqlite:// python -m pytest -q -k 'not postgres'`.
+From frontend run the following after installing locked dependencies.
+
+```sh
+npm run build
+CHROME_BIN="/path/to/chromium" node --experimental-strip-types --test *.test.mjs
+```
+
+Use Node 22.6+ with strip-types support. The combined browser test uses
+../backend/.venv/bin/python (override TEST_PYTHON), random test credentials,
+a private browser profile, a temporary SQLite database and loopback FastAPI.
+Without CHROME_BIN browser tests skip. The production SPA host must serve
+index.html at /account and /admin. Configure VITE_API_URL and media routing.
+The development database and media must never be used as browser fixtures.
+
+Before pilot review account recovery, privacy, backups, access and abuse
+controls. No checkout UI, payment activation, reservation changes, dispatch,
+notifications or deployment are included. The legacy order endpoint remains
+accessible to customers and can consume stock. Keep it away from live traffic
+until checkout and payment safeguards are approved.

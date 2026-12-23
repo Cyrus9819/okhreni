@@ -125,6 +125,8 @@ MIGRATED_TABLES = {
     "admin_access",
     "login_buckets",
     "catalogue_events",
+    "customer_addresses",
+    "inventory_movements",
 }
 
 
