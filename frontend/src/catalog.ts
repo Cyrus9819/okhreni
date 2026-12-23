@@ -78,7 +78,7 @@ export function route(hash: string) {
   const valid = !extra.length && (!group || groups.some(g=>slug(g)===group)) &&
     (detail ? /^[1-9]\d*$/.test(value) && positive(Number(value))
       : page === 'shop' ? previous === undefined
-      : ['', 'home', 'categories'].includes(page) && value === undefined)
+      : ['', 'home', 'categories', 'story'].includes(page) && value === undefined)
   return { valid, group, id: detail && valid ? Number(value) : null,
     target: !valid || detail ? 'shop' : page || 'home' }
 }

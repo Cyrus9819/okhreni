@@ -2,16 +2,20 @@
 
 ## Public storefront
 
-`frontend/src/main.tsx` mounts `Storefront.tsx` exclusively. It reads the public FastAPI products, categories and individual product endpoints without a bearer token. Category links use the six R3 slugs. Unmapped records remain in All equipment. Image URLs resolve against the storefront and must share its origin.
+`frontend/src/main.tsx` loads the storefront except at `/admin` and `/admin/`. It reads the public FastAPI products, categories and individual product endpoints without a bearer token. Category links use the six R3 slugs. Unmapped records remain in All equipment. Image URLs resolve against the storefront and must share its origin.
 
-The legacy `App.tsx` and its stylesheet are retained as inactive source. Account, cart, checkout, payment and admin interfaces have no public route in this build. Reconnecting them requires separate approval. This UI boundary does not change backend route access or replace server-side authorization.
+The legacy `App.tsx` and its stylesheet are retained as inactive source. Account, cart, checkout, payment and legacy admin interfaces have no public route in this build. Reconnecting them requires separate approval. This UI boundary does not change backend route access or replace server-side authorization.
 
 ## Catalogue administration
 
 See [Catalogue API and operator guide](CATALOGUE.md) for migrations 0002 through 0004,
 admin provisioning, login throttling, session revocation and product state changes.
-The public application still mounts only the storefront. The admin API is
-available to authorised clients independently of the legacy UI.
+The separate React entry at `/admin` keeps its bearer token in memory. It uses the
+existing FastAPI routes and catalogue services. The upload endpoint returns a
+same-origin path for the existing product image field. Assigning or clearing
+that field uses the same revision and audit transaction as other edits.
+The [media adapter](CATALOGUE.md#product-photographs) stores immutable WebP files
+locally in development or in private S3-compatible storage. No schema change is required.
 
 ## Implementation snapshot and target
 

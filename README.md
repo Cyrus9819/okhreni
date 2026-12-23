@@ -3,7 +3,8 @@
 A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + TypeScript + Vite, FastAPI, SQLAlchemy, PostgreSQL, Alembic and Docker Compose.
 
 ## What is included
-- Responsive storefront with category/search filtering and product detail. See [catalogue management](docs/CATALOGUE.md) for the admin API and migration notes.
+- Responsive storefront with category/search filtering and product detail.
+- [Catalogue dashboard](docs/CATALOGUE.md#using-the-dashboard) at `/admin` with drafts, primary photo uploads and publication controls.
 - FastAPI endpoints for products, categories, registration/login, orders and admin operations.
 - JWT authentication with customer/admin roles and password hashing.
 - Stock-aware order creation in a database transaction.
@@ -19,7 +20,7 @@ A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + Ty
    ```bash
    docker compose up --build
    ```
-4. Open storefront: http://localhost:5173
+4. Open the storefront at http://localhost:5173 or the dashboard at http://localhost:5173/admin after provisioning. For local photo testing set `APP_ENV=development` and `MEDIA_STORAGE=local`. Container-local photos disappear on recreation.
 5. API docs: http://localhost:8000/docs
 6. After verifying the target development database, initialize categories and provision an admin interactively:
    ```bash
@@ -47,7 +48,7 @@ cd frontend
 npm install
 npm run dev
 ```
-Set `VITE_API_URL=http://localhost:8000/api` in `frontend/.env`.
+Set `VITE_API_URL=http://localhost:8000/api` in `frontend/.env`. See [photo storage](docs/CATALOGUE.md#product-photographs) before uploading anything.
 
 ## Important production checklist
 This is a locally runnable MVP, not a production launch. Before public launch:

@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     secret_key: str = Field(default="", repr=False, validate_default=True)
     access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
     admin_token_minutes: int = Field(default=15, ge=1, le=60)
+    media_storage: Literal["local", "s3"] = "local"
+    media_directory: str = ".okhreni-media"
+    media_bucket: str = ""
+    media_region: str = ""
+    media_endpoint: str = ""
     cors_origins: str = "http://localhost:5173"
 
     @field_validator("secret_key")

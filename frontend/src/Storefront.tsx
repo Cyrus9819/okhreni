@@ -1,35 +1,29 @@
+import './storefront.css'
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, ArrowUpRight, ArrowLeft, Search, ImageOff } from 'lucide-react'
+import { ArrowRight, ArrowLeft, Search, ImageOff } from 'lucide-react'
 import { api } from './api'
 import { groups, selectProducts, slug, route, imageUrl, type Sort } from './catalog'
 import { useResource } from './useResource'
 import type { Category, Product } from './types'
 
-const drawings: Record<typeof groups[number],string> = {
-  'Pull-up equipment': 'M10 15h60M16 15v30h10V26h28v19h10V15M12 45h18m20 0h18',
-  'Parallettes': 'M7 36l29-16v13M7 36v13m-6 0h13m16-16h12M43 36l29-16v13M43 36v13m-6 0h13m16-16h12',
-  'Dip equipment': 'M12 49V20l22-10v28M46 49V20l22-10v28M4 49h16m18 0h16M26 38h16m18 0h16',
-  'Resistance training': 'M12 43C-1 20 57 1 66 16S24 65 12 43ZM17 40C10 27 54 10 60 19S25 54 17 40ZM11 40C10 76 84 34 67 17',
-  'Gymnastics equipment': 'M22 4v19m36-19v19M22 23a14 14 0 1 0 .1 0M58 23a14 14 0 1 0 .1 0',
-  'Accessories': 'M16 13h30l6 34H10ZM14 20h33M22 13q8-20 17 0M49 29h19l6 18H52M55 29v-7h10v7'
-}
+import { Categories, Header, Hero, Story, Footer } from './StorefrontSections'
 
-function Categories({ group }: { group: string }) {
-  return <section tabIndex={-1} id="categories" className="wrap">
-    <div className="row"><h2>Shop by category</h2><a href="#shop">View all <ArrowRight size={16}/></a></div>
-    <div className="groups">{groups.map(name =>
-      <a key={name} href={'#shop/'+slug(name)} aria-current={group===slug(name) ? 'true' : undefined}>
-        <svg aria-hidden="true" viewBox="0 0 80 60"><path d={drawings[name]}/></svg>
-        {name}<ArrowUpRight size={16}/>
-      </a>)}</div>
-  </section>
+// Keep rehearsal markers in the API and admin records, outside the public view.
+function storefrontProduct(product: Product): Product {
+  if (!product.slug.startsWith('demo05-')) return product
+  return {
+    ...product,
+    name: product.name.replace(/ \(Demo\)$/, ''),
+    description: product.description.replace(/Provisional demo only\. Photo, price and stock are illustrative\. Not for sale\.$/,
+      'Photo, price and stock are illustrative. Not for sale.'),
+  }
 }
 
 function Photo({ product }: { product: Product }) {
   const [failed,setFailed] = useState(false)
   const url = imageUrl(product.image_url,location.origin)
   return <div className="photo">{url && !failed
-    ? <img src={url} alt="" onError={()=>setFailed(true)}/>
+    ? <img src={url} alt={product.name} loading="lazy" onError={()=>setFailed(true)}/>
     : <><ImageOff/>Image unavailable</>}</div>
 }
 
@@ -52,11 +46,11 @@ function Detail({ id, categories }: { id: number, categories: Category[] }) {
   },[result.status])
   if (result.status==='loading') return <p role="status">Loading product…</p>
   if (result.status!=='ready') return <Failure message="Couldn’t load this product." retry={result.retry}/>
-  const product = result.data
+  const product = result.data && storefrontProduct(result.data)
   if (!product) return <h1 tabIndex={-1}>Product unavailable.</h1>
   return <article className="detail">
     <Photo product={product}/>
-    <div>{categories.find(c=>c.id===product.category_id)?.name}
+    <div><small>{categories.find(c=>c.id===product.category_id)?.name}</small>
       <h1 tabIndex={-1}>{product.name}</h1>
       <Facts product={product}/><p>{product.description}</p>
     </div>
@@ -66,15 +60,18 @@ function Detail({ id, categories }: { id: number, categories: Category[] }) {
 function ProductCard({ product, group }: { product: Product, group: string }) {
   return <a href={'#product/'+product.id+'/'+group}>
     <Photo product={product}/><h3>{product.name}</h3><Facts product={product}/>
-    View details <ArrowRight size={16}/>
+    <span className="text-link">View details <ArrowRight size={16}/></span>
   </a>
 }
 
-const loadProducts = (signal: AbortSignal)=>api.products('',signal)
+const loadProducts = async (signal: AbortSignal)=>(await api.products('',signal)).map(storefrontProduct)
 
-function Catalogue({ current }: { current: ReturnType<typeof route> }) {
+function Catalogue({ current, products }: {
+  current: ReturnType<typeof route>
+  products: ReturnType<typeof useResource<Product[]>>
+}) {
   const { group, id, valid } = current
-  const products = useResource(loadProducts)
+
   const categories = useResource(api.categories)
   const [query,setQuery] = useState('')
   const [sort,setSort] = useState<Sort>('')
@@ -91,29 +88,42 @@ function Catalogue({ current }: { current: ReturnType<typeof route> }) {
     if (group && categories.status!=='ready') return categories.status==='loading'
       ? <p role="status">Loading categories…</p> : <a href="#shop">Browse all equipment</a>
 
-    const matches = selectProducts(products.data,metadata,group,query,sort)
+    const title = groups.find(g=>slug(g)===group)
+    if (!products.data.some(p=>p.is_active)) return <div className="launch">
+      <small>{title || 'Featured collection'}</small>
+      <h2>{title ? 'Coming soon.' : 'Our first collection is coming soon.'}</h2>
+      <p role="status">No equipment is listed{title?' in this category':''} yet. Product photos, prices and availability will appear here at launch.</p>
+      <a className="text-link" href={title?'#categories':'#story'}>
+        {title?'Browse other categories':'Read our story'} <ArrowRight size={17}/>
+      </a>
+    </div>
+    const featured = current.target!=='shop'
+    const matches = selectProducts(products.data,metadata,group,featured?'':query,featured?'':sort)
     return <>
       <div className="row">
-        <h2>{groups.find(g=>slug(g)===group) || 'All equipment'}</h2>
+        <h2>{title || (featured?'Latest arrivals':'All equipment')}</h2>
+        {featured ? <a className="text-link" href="#shop">Shop all <ArrowRight size={17}/></a> : <>
         <label><Search size={18}/><input type="search" aria-label="Search equipment" placeholder="Search equipment" value={query} onChange={e=>setQuery(e.target.value)}/></label>
         <select aria-label="Sort equipment" value={sort} onChange={e=>setSort(e.target.value as Sort)}>
           <option value="">Newest first</option><option value="low">Price ↑</option><option value="high">Price ↓</option>
         </select>
+        </>}
       </div>
-      <p role="status">{matches.length ? matches.length+' results' :
-        query.trim()?'No matches. Try another search.':'No equipment listed here yet.'}</p>
-      <div className="cards">{matches.map(product=>
+      {!featured && <p role="status">{matches.length ? matches.length+' results' :
+        query.trim()?'No matches. Try another search.':'No equipment listed here yet.'}</p>}
+      <div className="cards">{(featured?matches.slice(0,4):matches).map(product=>
         <ProductCard key={product.id} product={product} group={group}/>)}</div>
     </>
   }
   return <section tabIndex={-1} className="wrap" id="shop" aria-label="Equipment">
-    <small>Provisional catalogue</small>
+    {group && !id && <a className="text-link" href="#shop"><ArrowLeft size={16}/> All equipment</a>}
     {valid && categories.status==='error' && <Failure message="Category information unavailable." retry={categories.retry}/>}
     {content()}
   </section>
 }
 
 export default function Storefront() {
+  const products = useResource(loadProducts)
   const [hash,setHash] = useState(location.hash)
   useEffect(()=>{
     const update = ()=>setHash(location.hash)
@@ -133,21 +143,14 @@ export default function Storefront() {
       event.preventDefault()
       document.getElementById('shop')?.focus()
     }}>Skip to equipment</a>
-    <header id="home" tabIndex={-1}><a className="wordmark" href="#home">OKHRENI</a>
-      <nav><a href="#home">Home</a><a href="#categories">Categories</a><a href="#shop">Shop all <ArrowUpRight size={16}/></a></nav>
-      <span>Nepal　/　NPR</span>
-    </header>
+    <Header target={destination} products={products.status==='ready'?products.data:[]} state={products.status}/>
     <main>
-      {!detail && <section className="banner">
-        <small>Calisthenics · Nepal</small>
-        <h1>Strength from<br/><em>the ground up.</em></h1>
-        <p>Equipment for bodyweight training in Nepal.</p>
-        <a href="#shop">Shop equipment <ArrowRight size={19}/></a>
-      </section>}
+      {!detail && <Hero/>}
       {!detail && <Categories group={group}/>}
-      <Catalogue current={current}/>
+      <Catalogue current={current} products={products}/>
       {detail && <Categories group={group}/>}
+      <Story/>
     </main>
-    <footer><a href="#home" className="wordmark">OKHRENI</a><a href="#categories">Browse categories ↑</a></footer>
+    <Footer/>
   </>
 }
