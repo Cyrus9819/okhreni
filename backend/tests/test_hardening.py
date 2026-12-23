@@ -36,7 +36,7 @@ def test_ordinary_migration_path(monkeypatch, caplog, capsys):
     raw = url.render_as_string(hide_password=False)
     monkeypatch.setattr(settings, "database_url", raw)
     cfg = config()
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0004_admin_revocation"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0005_inventory_accounts"]
     command.upgrade(cfg, "head", sql=True)
     sql = cfg.output_buffer.getvalue()
     assert "ADD COLUMN revision" in sql and "DROP " not in sql

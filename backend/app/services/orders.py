@@ -1,13 +1,13 @@
 import secrets
 
-from fastapi import HTTPException
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
 from app.models.order import Order, OrderItem
 from app.models.product import Product
 from app.schemas.order import OrderCreate
 from app.services.catalog import public_view
+from app.services.inventory import record_locked
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 
 def create_order(db: Session, user_id: int, data: OrderCreate):
@@ -55,7 +55,9 @@ def create_order(db: Session, user_id: int, data: OrderCreate):
         db.add(order)
         db.flush()
         for product, qty, line_total in lines:
-            product.stock -= qty
+            record_locked(
+                db, product, -qty, "order", "Order allocation", order_id=order.id
+            )
             db.add(
                 OrderItem(
                     order_id=order.id,

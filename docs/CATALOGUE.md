@@ -2,6 +2,10 @@
 
 ## Deployment boundary and upgrade
 
+[Inventory and accounts](ACCOUNTS_INVENTORY.md) describes revision 0005.
+Stock remains read-only in product forms. Use the separate Inventory area
+for approved adjustments.
+
 Run commands from `backend/` with the locked backend dependencies. Verify the target
 PostgreSQL database, take a backup and coordinate the API cutover before any authorised
 upgrade. Stop older workers first. They do not enforce grants or the archive constraint
@@ -31,7 +35,7 @@ parsed SQLAlchemy URL directly to the engine. Never log the URL. No startup seed
   digest. `login_buckets` stores pseudonymous counters. No old account is granted access
   automatically. Old admin JWTs stop working. Changes affect **all** existing routes
   using the shared admin dependency, including legacy order administration.
-- Revisions 0002 through 0004 are forward-only. Downgrade refuses to discard audit records, grants or
+- Revisions 0002 through 0005 are forward-only. Downgrade refuses to discard audit records, grants or
   archive information. Use a reviewed forward fix or coordinated restoration from
   backup. Running an older application over these tables would bypass access checks.
 
@@ -43,7 +47,7 @@ is separate. The demo product seed is development-only and no longer creates an 
 Before upgrading, capture an access-controlled database backup with roles and
 grants available for recovery. Restore it to an isolated target and verify
 the starting revision, row counts, product IDs, prices, stock and category links.
-Keep writes paused until `alembic current` reports 0004_admin_revocation and
+Keep writes paused until `alembic current` reports 0005_inventory_accounts and
 public visibility, revision values and protected route checks succeed. If the
 upgrade fails, keep old and new workers stopped, check the actual revision and
 transaction outcome and review a forward fix. If restoration is necessary,
@@ -327,8 +331,7 @@ administrator grant. It required development mode, the expected PostgreSQL
 database and schema version, the six canonical categories and an empty product
 table under a write lock. Repeating the batch with the same slug set is a no-op.
 Other nonempty catalogues fail closed. Only the newly created zero-stock drafts
-received provisional quantities, recorded as demo_stock events. This does not
-enable stock editing in the dashboard. The extra check record was published,
+received provisional quantities, recorded as demo_stock events. These historical events predate the separate movement ledger. The extra check record was published,
 unpublished and archived inside one transaction, never publicly visible.
 
 To retire the examples, find each (Demo) product in /admin, verify its slug,

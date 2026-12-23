@@ -11,7 +11,7 @@ export async function browser(t) {
       res.setHeader('Content-Type','image/webp')
       return res.end(Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA','base64'))
     }
-    const file = (req.url==='/' || req.url==='/admin')?'/index.html':req.url
+    const file = (req.url==='/' || req.url==='/admin' || req.url==='/account')?'/index.html':req.url
     if (!/^\/(index.html|assets\/[\w.-]+)$/.test(file)) return res.writeHead(404).end()
     res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.webp')?'image/webp':'text/html')
     res.end(readFileSync('dist'+file))

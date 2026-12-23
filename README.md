@@ -3,6 +3,7 @@
 A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + TypeScript + Vite, FastAPI, SQLAlchemy, PostgreSQL, Alembic and Docker Compose.
 
 ## What is included
+- [Customer accounts and inventory](docs/ACCOUNTS_INVENTORY.md) at `/account` and `/admin` → Inventory. Existing installations need revision 0005 before running this code.
 - Responsive storefront with category/search filtering and product detail.
 - [Catalogue dashboard](docs/CATALOGUE.md#using-the-dashboard) at `/admin` with drafts, primary photo uploads and publication controls.
 - FastAPI endpoints for products, categories, registration/login, orders and admin operations.
@@ -61,11 +62,11 @@ This is a locally runnable MVP, not a production launch. Before public launch:
 - Deploy to a secured production environment. No AWS deployment is included.
 
 ## Payment safety
-Orders created through the included checkout are `pending_payment` for online payment and `pending_confirmation` for cash on delivery. The payment module deliberately refuses to claim a payment is verified. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
+Orders created through the existing backend order endpoint are `pending_payment` for online payment and `pending_confirmation` for cash on delivery. The payment module deliberately refuses to claim a payment is verified. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
 
 ## Roles
-- `customer`: browse and place orders; view own orders.
-- `admin`: manage products and all orders.
+- `customer`: manage profile and addresses, view own orders. The storefront has no checkout.
+- `admin`: manage products and inventory, access the existing backend order controls.
 
 ## Project structure
 ```text

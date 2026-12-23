@@ -70,7 +70,9 @@ def throttle(db: Session, address: str, email: str) -> tuple[int, list[str]]:
     return window, keys
 
 
-def login(db: Session, address: str, email: str, password: str):
+def login(
+    db: Session, address: str, email: str, password: str, audience: str | None = None
+):
     window, keys = throttle(db, address, email)
     with db.begin():
         snapshot = db.execute(
@@ -79,12 +81,18 @@ def login(db: Session, address: str, email: str, password: str):
             )
         ).one_or_none()
     denied = HTTPException(401, "Incorrect email or password")
-    if "\x00" in password:
+    if "\x00" in password or len(password.encode()) > 72:
         raise denied
     matches = verify_password(
         password, snapshot.hashed_password if snapshot else DUMMY_HASH
     )
-    if not matches or not snapshot or not snapshot.is_active:
+    if (
+        not matches
+        or not snapshot
+        or not snapshot.is_active
+        or snapshot.role not in ("customer", "admin")
+        or (audience and snapshot.role != audience)
+    ):
         raise denied
 
     with db.begin():
@@ -102,9 +110,11 @@ def login(db: Session, address: str, email: str, password: str):
             access = db.get(
                 AdminAccess, user.id, with_for_update=True, populate_existing=True
             )
-            if not access or len(password.encode()) > 72:
+            if not access:
                 raise denied
-        token = create_access_token(str(user.id), admin=admin)
+        token = create_access_token(
+            str(user.id), admin=admin, version=user.session_version
+        )
         if admin:
             access.token_digest = fingerprint(token)
         for key in keys:

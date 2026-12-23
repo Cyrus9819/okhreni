@@ -15,16 +15,26 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, hashed: str) -> bool:
-    return pwd_context.verify(password, hashed)
+    try:
+        return pwd_context.verify(password, hashed)
+    except ValueError:
+        # A legacy unusable password must fail closed like an invalid login.
+        return False
 
 
-def create_access_token(subject: str, *, admin: bool = False) -> str:
+def create_access_token(subject: str, *, admin: bool = False, version: int = 0) -> str:
     minutes = (
         settings.admin_token_minutes if admin else settings.access_token_expire_minutes
     )
     exp = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     return jwt.encode(
-        {"sub": subject, "exp": exp, "jti": token_urlsafe(24), "admin_session": admin},
+        {
+            "sub": subject,
+            "exp": exp,
+            "jti": token_urlsafe(24),
+            "admin_session": admin,
+            "version": version,
+        },
         settings.secret_key,
         algorithm=ALGORITHM,
     )
@@ -35,7 +45,7 @@ def decode_token(token: str) -> str | None:
     return session[0] if session else None
 
 
-def decode_session(token: str) -> tuple[str, bool] | None:
+def decode_session(token: str) -> tuple[str, bool, int] | None:
     try:
         claims = jwt.decode(
             token,
@@ -53,7 +63,9 @@ def decode_session(token: str) -> tuple[str, bool] | None:
             and len(subject) <= 10
             and 0 < int(subject) <= 2147483647
         ):
-            return subject, admin
+            version = claims.get("version")
+            if admin or (type(version) is int and version >= 0):
+                return subject, admin, version if not admin else 0
     except (JWTError, ValueError, TypeError):
         pass
     return None
