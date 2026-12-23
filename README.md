@@ -3,7 +3,8 @@
 A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + TypeScript + Vite, FastAPI, SQLAlchemy, PostgreSQL, Alembic and Docker Compose.
 
 ## What is included
-- [Customer accounts and inventory](docs/ACCOUNTS_INVENTORY.md) at `/account` and `/admin` → Inventory. Existing installations need revision 0005 before running this code.
+- [Customer accounts and inventory](docs/ACCOUNTS_INVENTORY.md) at `/account` and `/admin` → Inventory.
+- [Guest cart and customer checkout](docs/CHECKOUT.md). Sign in or register at checkout. Existing installations require revision `0007_cart_merge`.
 - Responsive storefront with category/search filtering and product detail.
 - [Catalogue dashboard](docs/CATALOGUE.md#using-the-dashboard) at `/admin` with drafts, primary photo uploads and publication controls.
 - FastAPI endpoints for products, categories, registration/login, orders and admin operations.
@@ -21,7 +22,7 @@ A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + Ty
    ```bash
    docker compose up --build
    ```
-4. Open the storefront at http://localhost:5173 or the dashboard at http://localhost:5173/admin after provisioning. For local photo testing set `APP_ENV=development` and `MEDIA_STORAGE=local`. Container-local photos disappear on recreation.
+4. Open the storefront at http://localhost:5173 or the dashboard at http://localhost:5173/admin after provisioning. For local photo testing set `APP_ENV=development` and `MEDIA_STORAGE=local`. Compose mounts backend/.okhreni-media for default local storage. Back up container-only photos before recreating older installations. To refresh only Vite without starting the backend or migrations, run `docker compose up -d --no-deps --build frontend`.
 5. API docs: http://localhost:8000/docs
 6. After verifying the target development database, initialize categories and provision an admin interactively:
    ```bash
@@ -62,10 +63,10 @@ This is a locally runnable MVP, not a production launch. Before public launch:
 - Deploy to a secured production environment. No AWS deployment is included.
 
 ## Payment safety
-Orders created through the existing backend order endpoint are `pending_payment` for online payment and `pending_confirmation` for cash on delivery. The payment module deliberately refuses to claim a payment is verified. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
+Checkout records unpaid orders pending confirmation. Delivery charges are pending and the displayed subtotal excludes them. No payment method is selected. The payment module deliberately refuses to claim a payment is verified. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
 
 ## Roles
-- `customer`: manage profile and addresses, view own orders. The storefront has no checkout.
+- `customer`: manage profile and addresses, shop, reserve at checkout, submit an unpaid order and view own orders.
 - `admin`: manage products and inventory, access the existing backend order controls.
 
 ## Project structure

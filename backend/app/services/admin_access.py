@@ -6,6 +6,7 @@ from secrets import token_urlsafe
 from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import AdminAccess, LoginBucket, User
+from app.services import cart
 from fastapi import HTTPException
 from sqlalchemy import case, delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -117,6 +118,8 @@ def login(
         )
         if admin:
             access.token_digest = fingerprint(token)
+        else:
+            cart.resume(db, user.id)
         for key in keys:
             db.execute(
                 update(LoginBucket)

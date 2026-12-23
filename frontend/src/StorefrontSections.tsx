@@ -1,3 +1,4 @@
+import { CartLink } from './GuestCart'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUp, MapPin, Menu, Search, X } from 'lucide-react'
 import { groups, selectProducts, slug } from './catalog'
@@ -70,7 +71,7 @@ export function Header({ target, ...search }: SearchProps & {target:string}) {
       <a href="/account">Account</a>
     </nav>
     <div className="tools">
-      <ProductSearch {...search}/>
+      <ProductSearch {...search}/><CartLink/>
       <span><MapPin size={17}/> Nepal <b>/</b> NPR</span>
       <button ref={toggle} className="toggle" aria-controls="navigation" aria-expanded={open}
         aria-label={open?'Close navigation':'Open navigation'} onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>

@@ -150,15 +150,15 @@ def test_addresses_and_history(client, db):
                 description="Test",
             )
         )
+    assert (
+        client.post("/api/cart/items/5", headers=a, json={"quantity": 1}).status_code
+        == 200
+    )
+    checkout = client.post("/api/cart/checkout", headers=a).json()
     placed = client.post(
         "/api/orders",
         headers=a,
-        json=dict(
-            items=[dict(product_id=5, quantity=1)],
-            payment_method="cod",
-            delivery_address="Test location",
-            customer_phone="123456789",
-        ),
+        json=dict(reservation_id=checkout["reservation_id"], address_id=first["id"]),
     )
     assert placed.status_code == 201
     mine = client.get("/api/orders/mine?limit=1", headers=a).json()

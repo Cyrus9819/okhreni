@@ -1,6 +1,7 @@
 from app.models import Category, Product
 from app.models import InventoryMovement as Move
 from app.schemas.inventory import Adjustment, Movement
+from app.services.availability import counts
 from app.services.catalog import get_product
 from fastapi import HTTPException
 from sqlalchemy import case, func, select
@@ -39,11 +40,14 @@ def overview(db, q, category, status, offset, limit):
         stmt = stmt.where(Product.name.icontains(q, autoescape=True))
     if status:
         stmt = stmt.where(state == status)
-    return (
+    rows = (
         db.execute(stmt.order_by(Product.id).offset(offset).limit(limit))
         .mappings()
         .all()
     )
+
+    held = counts(db, [r.id for r in rows])
+    return [dict(r, available=max(0, r.stock - held.get(r.id, 0))) for r in rows]
 
 
 def movements(db, product_id, kind, sort, offset, limit):
@@ -78,6 +82,8 @@ def record_locked(
         if db.get_bind().dialect.name == "postgresql"
         else func.now()
     )
+    if actor_id is not None and after < counts(db, [product.id]).get(product.id, 0):
+        raise HTTPException(409, "Active reservations exceed proposed stock")
     movement = Move(
         created_at=stamp,
         product_id=product.id,

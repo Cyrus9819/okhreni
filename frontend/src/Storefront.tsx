@@ -1,3 +1,4 @@
+import { Add, GuestCart } from './GuestCart'
 import './storefront.css'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowRight, ArrowLeft, Search, ImageOff } from 'lucide-react'
@@ -53,6 +54,7 @@ function Detail({ id, categories }: { id: number, categories: Category[] }) {
     <div><small>{categories.find(c=>c.id===product.category_id)?.name}</small>
       <h1 tabIndex={-1}>{product.name}</h1>
       <Facts product={product}/><p>{product.description}</p>
+      {product.stock>0 && <Add id={product.id}/>}
     </div>
   </article>
 }
@@ -130,7 +132,8 @@ export default function Storefront() {
     window.addEventListener('hashchange',update)
     return ()=>window.removeEventListener('hashchange',update)
   },[])
-  const current = route(hash)
+  const cart=hash==='#cart'
+  const current = route(cart?'#shop':hash)
   const detail = !!current.id || !current.valid
   const { target: destination, group } = current
   useEffect(()=>{
@@ -144,12 +147,12 @@ export default function Storefront() {
       document.getElementById('shop')?.focus()
     }}>Skip to equipment</a>
     <Header target={destination} products={products.status==='ready'?products.data:[]} state={products.status}/>
-    <main>
+    <main>{cart?<section id="shop" className="wrap" tabIndex={-1}><GuestCart/></section>:<>
       {!detail && <Hero/>}
       {!detail && <Categories group={group}/>}
       <Catalogue current={current} products={products}/>
       {detail && <Categories group={group}/>}
-      <Story/>
+      <Story/></>}
     </main>
     <Footer/>
   </>

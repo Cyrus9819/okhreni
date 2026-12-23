@@ -27,19 +27,23 @@ that field uses the same revision and audit transaction as other edits.
 The [media adapter](CATALOGUE.md#product-photographs) stores immutable WebP files
 locally in development or in private S3-compatible storage. No schema change is required.
 
-## Implementation snapshot and target
+## Shopping cart and checkout
 
-The flow below describes existing source, without runtime verification. For the approved target see [requirements](../project-docs/REQUIREMENTS.md) and [architecture](../project-docs/ARCHITECTURE.md). Mandatory checkout login aligns with pilot scope. Fixed delivery fees and order-time deductions are implementation choices under review. Wallet orders can consume stock despite missing payment integrations. The current status update bypasses the required hold. Timed reservations, manual delivery confirmation, recorded exceptions, cancellation release and return requests remain implementation gaps.
+[Checkout API and transaction guide](CHECKOUT.md) describes revisions 0006 and 0007,
+the cart and reservation tables and the replacement for direct order submission.
+The storefront stores guest product IDs, quantities and a merge UUID locally.
+Sign-in and registration import the cart with a durable receipt in the same
+transaction as the authenticated cart changes. The active React account page owns the session and loads shopping in the same
+tab. Only the backend prices items. A cart edit does not take physical stock.
+A checkout holds units until expiry, release or conversion. Confirmation
+commits the order, its snapshot items, the source reservation, inventory
+movements and cart cleanup together.
 
-The browser-based React application calls the FastAPI REST API. FastAPI validates request data with Pydantic, applies authentication/authorization dependencies, and delegates order creation to a service. SQLAlchemy persists records in PostgreSQL.
-
-## Legacy order flow
-1. Customer signs in and receives a short-lived JWT.
-2. Customer submits product IDs, quantities, delivery details and payment method.
-3. Backend reloads prices and stock from the database (never trusts browser prices).
-4. Backend locks selected product rows, checks stock, computes totals and creates order/items in one transaction.
-5. The stock debit and its system movement commit with the order.
-6. Online payment remains unpaid/pending until a future provider verification endpoint validates it server-to-server.
+The approved [requirements](../project-docs/REQUIREMENTS.md) also describe
+later work. No delivery confirmation workflow, cancellation release, payment,
+dispatch hold or exception processing is added here. The legacy administrative
+order status endpoint does not enforce dispatch policy. Do not expose it to
+operational use until that work is complete.
 
 ## Trust boundaries
 - Browser input is untrusted.

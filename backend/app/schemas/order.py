@@ -1,18 +1,15 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-
-class OrderLineIn(BaseModel):
-    product_id: int = Field(strict=True, gt=0, le=2147483647)
-    quantity: int = Field(strict=True, gt=0, le=30)
+from app.schemas.auth import AddressIn
 
 
 class OrderCreate(BaseModel):
-    items: list[OrderLineIn] = Field(min_length=1)
-    payment_method: str
-    delivery_address: str = Field(min_length=8, max_length=500)
-    customer_phone: str = Field(min_length=7, max_length=30)
+    model_config = ConfigDict(extra="forbid")
+    reviewed_address: AddressIn | None = None
+    reservation_id: int = Field(strict=True, gt=0, le=2147483647)
+    address_id: int = Field(strict=True, gt=0, le=2147483647)
 
 
 class OrderItemOut(BaseModel):
@@ -32,6 +29,7 @@ class OrderOut(BaseModel):
     payment_method: str
     payment_status: str
     subtotal_npr: int
+    delivery_pending: bool
     delivery_fee_npr: int
     total_npr: int
     delivery_address: str

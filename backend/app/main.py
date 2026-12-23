@@ -4,7 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import accounts, admin, auth, catalog, inventory, media, orders
+from app.api import accounts, admin, auth, cart, catalog, inventory, media, orders
 from app.core.config import settings
 
 app = FastAPI(
@@ -22,6 +22,7 @@ app.add_middleware(
 app.include_router(accounts.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
 app.include_router(media.router)
+app.include_router(cart.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(catalog.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
@@ -37,7 +38,7 @@ def health():
 async def private_responses(request, call_next):
     response = await call_next(request)
     if request.url.path.startswith(
-        ("/api/auth/", "/api/customer", "/api/orders", "/api/admin/")
+        ("/api/cart", "/api/auth/", "/api/customer", "/api/orders", "/api/admin/")
     ):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -47,7 +48,14 @@ async def private_responses(request, call_next):
 @app.exception_handler(RequestValidationError)
 async def safe_validation(request, exc):
     if request.url.path.startswith(
-        ("/api/auth/", "/api/customer", "/api/orders", "/api/admin/", "/api/products")
+        (
+            "/api/cart",
+            "/api/auth/",
+            "/api/customer",
+            "/api/orders",
+            "/api/admin/",
+            "/api/products",
+        )
     ):
         return JSONResponse(
             status_code=422,

@@ -127,6 +127,10 @@ MIGRATED_TABLES = {
     "catalogue_events",
     "customer_addresses",
     "inventory_movements",
+    "reservations",
+    "held_items",
+    "cart_items",
+    "cart_merges",
 }
 
 

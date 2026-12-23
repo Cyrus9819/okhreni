@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models import Category
 from app.schemas.product import CategoryOut, ProductOut
-from app.services import catalog
+from app.services import availability, catalog
 
 router = APIRouter(tags=["catalog"])
 ProductId = Annotated[int, Path(gt=0, le=2147483647)]
@@ -24,7 +24,7 @@ def products(
     limit: Annotated[int | None, Query(ge=1, le=100)] = None,
     db: Session = Depends(get_db),
 ):
-    return catalog.list_products(
+    result = catalog.list_products(
         db,
         public=True,
         status="published",
@@ -33,6 +33,11 @@ def products(
         offset=offset,
         limit=limit,
     )
+    held = availability.counts(db, [p.id for p in result])
+    return [
+        p.model_copy(update={"stock": max(0, p.stock - held.get(p.id, 0))})
+        for p in result
+    ]
 
 
 @router.get("/categories", response_model=list[CategoryOut])
@@ -42,4 +47,8 @@ def categories(db: Session = Depends(get_db)):
 
 @router.get("/products/{product_id}", response_model=ProductOut)
 def product_detail(product_id: ProductId, db: Session = Depends(get_db)):
-    return catalog.get_product(db, product_id, public=True)
+    product = catalog.get_product(db, product_id, public=True)
+    held = availability.counts(db, [product_id])
+    return product.model_copy(
+        update={"stock": max(0, product.stock - held.get(product_id, 0))}
+    )

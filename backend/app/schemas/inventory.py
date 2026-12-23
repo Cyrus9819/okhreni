@@ -30,6 +30,7 @@ class Threshold(BaseModel):
 
 
 class Balance(Threshold):
+    available: int
     id: int
     name: str
     image_url: str | None

@@ -2,7 +2,7 @@
 
 ## Upgrade and recovery
 
-The API and both dashboards require `0005_inventory_accounts`. For an existing
+The API and both dashboards require `0007_cart_merge` (after `0006_checkout`). For an existing
 installation follow the [backup and recovery checklist](CATALOGUE.md#recovery-checklist).
 Preserve container-local media separately before any container recreation.
 Compose starts migrations automatically when starting the backend. Do not start
@@ -115,7 +115,7 @@ inventory_movements references products and either the acting user or the
 originating order for a system debit. Checks enforce movement direction,
 balance arithmetic and actor type. Date/ID and product/date/ID indexes support
 history. Stock and exactly one movement per changed product commit together.
-The original order service also records its existing deductions. History has
+The [checkout service](CHECKOUT.md) records system debits on confirmation. The stock column is on hand. The available column subtracts unexpired holds. Corrections below reserved units return 409. History has
 no edit or delete route. Correct mistakes with a new reasoned movement.
 Restrict direct database writes and protect backups. The ledger is not
 tamper-proof against database operators.
@@ -141,7 +141,6 @@ index.html at /account and /admin. Configure VITE_API_URL and media routing.
 The development database and media must never be used as browser fixtures.
 
 Before pilot review account recovery, privacy, backups, access and abuse
-controls. No checkout UI, payment activation, reservation changes, dispatch,
-notifications or deployment are included. The legacy order endpoint remains
-accessible to customers and can consume stock. Keep it away from live traffic
-until checkout and payment safeguards are approved.
+controls. See [checkout limitations](CHECKOUT.md) for reservation timing,
+order conversion and delivery charges. Payment activation, dispatch,
+notifications and deployment are outside these account operations.

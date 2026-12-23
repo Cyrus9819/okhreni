@@ -7,7 +7,7 @@ from app.api.deps import customer_user
 from app.db.session import get_db
 from app.models import User
 from app.schemas.auth import AddressIn, AddressOut, ChangePassword, Profile, UserOut
-from app.services import accounts
+from app.services import accounts, cart
 
 router = APIRouter(prefix="/customer", tags=["customer"])
 Customer = Annotated[User, Depends(customer_user)]
@@ -36,6 +36,7 @@ def password(user: Customer, db: Database, data: ChangePassword, request: Reques
 
 @router.post("/logout", status_code=204)
 def logout(user: Customer, db: Database):
+    cart.logout(db, user.id)
     user.session_version += 1
     db.commit()
 

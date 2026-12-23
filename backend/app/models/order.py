@@ -16,6 +16,9 @@ class Order(Base):
     payment_method: Mapped[str] = mapped_column(String(30))
     payment_status: Mapped[str] = mapped_column(String(30), default="unpaid")
     subtotal_npr: Mapped[int] = mapped_column(Integer)
+    delivery_pending: Mapped[bool] = mapped_column(
+        default=False, server_default="false"
+    )
     delivery_fee_npr: Mapped[int] = mapped_column(Integer, default=0)
     total_npr: Mapped[int] = mapped_column(Integer)
     delivery_address: Mapped[str] = mapped_column(Text)

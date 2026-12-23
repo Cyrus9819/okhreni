@@ -35,7 +35,7 @@ parsed SQLAlchemy URL directly to the engine. Never log the URL. No startup seed
   digest. `login_buckets` stores pseudonymous counters. No old account is granted access
   automatically. Old admin JWTs stop working. Changes affect **all** existing routes
   using the shared admin dependency, including legacy order administration.
-- Revisions 0002 through 0005 are forward-only. Downgrade refuses to discard audit records, grants or
+- Revisions 0002 through 0007 are forward-only. Downgrade refuses to discard audit records, grants or
   archive information. Use a reviewed forward fix or coordinated restoration from
   backup. Running an older application over these tables would bypass access checks.
 
@@ -47,7 +47,7 @@ is separate. The demo product seed is development-only and no longer creates an 
 Before upgrading, capture an access-controlled database backup with roles and
 grants available for recovery. Restore it to an isolated target and verify
 the starting revision, row counts, product IDs, prices, stock and category links.
-Keep writes paused until `alembic current` reports 0005_inventory_accounts and
+Keep writes paused until `alembic current` reports 0007_cart_merge and
 public visibility, revision values and protected route checks succeed. If the
 upgrade fails, keep old and new workers stopped, check the actual revision and
 transaction outcome and review a forward fix. If restoration is necessary,
@@ -249,9 +249,11 @@ Products with such creation dates stay hidden. Unpublishing or archiving
 preserves the original creation timestamp.
 
 Order creation locks product rows in ID order and checks the same public
-eligibility rules before writing anything. An unavailable product returns 404
-and insufficient stock returns 409. Either rejection leaves the entire order
-uncreated and stock unchanged.
+eligibility rules before writing anything. [Checkout](CHECKOUT.md) requires an active
+reservation. Cart additions for hidden products return 404. Stock or publication
+changes at checkout return 409 and leave stock unchanged. Public product stock
+now reports available units after reservations. The inventory dashboard lists
+both physical and available units.
 
 Inspect the raw values and issue list through the protected API. Treat historical
 text as untrusted and never render a raw image field as a URL. Unpublish first
@@ -341,7 +343,7 @@ reuse provisional quantities or delete shared images. Real stock needs a
 separate approved process.
 
 Keep the local signing key in the ignored root environment file. Ordinary
-restarts retain it. The local backend stores images inside the container.
-Before recreating it, back up new media and restore missing files to the same
-media directory without overwriting newer files. The original 15 WebPs are
-also copied under the ignored host directory backend/.okhreni-media/.
+restarts retain it. Development Compose mounts the ignored host directory
+`backend/.okhreni-media/` at the backend's default local media path. Preserve
+any container-only uploads before switching to the mount. An existing container
+keeps its old storage until recreated. Never overwrite newer images.

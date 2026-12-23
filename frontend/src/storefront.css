@@ -181,3 +181,22 @@ footer {background:#211513;color:var(--cream);padding-block:54px 22px;font-size:
 @media(prefers-reduced-motion:reduce) {
   *,*:before,*:after {transition:none!important}
 }
+.bag,.step { display:flex;align-items:center;gap:6px }
+.bag { min-height:44px;min-width:40px;justify-content:center;font-weight:600 }
+.guest { max-width:920px;margin:auto;overflow-wrap:anywhere }
+.guest article { display:grid;grid-template-columns:100px 1fr auto;gap:18px;padding:24px 0;border-bottom:1px solid var(--line);align-items:center }
+.guest img { aspect-ratio:1;object-fit:contain;height:auto }
+.guest h2 { margin-top:26px }
+.guest .text-link { display:flex;width:fit-content;margin-top:22px }
+.step { margin-top:10px;flex-wrap:wrap }
+.step button { min-height:44px;min-width:44px;color:var(--wine);border:1px solid var(--line);padding:6px }
+.step button:disabled { opacity:.45 }
+@media(max-width:600px) {
+  .guest article { grid-template-columns:72px 1fr;gap:10px }
+  .guest article>strong { grid-column:2 }
+  .step button:last-child { width:100% }
+}
+@media(max-width:380px) {
+  .wordmark { font-size:1rem;gap:4px }
+  .wordmark svg { width:24px }
+}
