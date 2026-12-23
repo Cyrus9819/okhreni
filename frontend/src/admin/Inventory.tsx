@@ -7,7 +7,7 @@ import { Photo } from './Editor'
 const states = {in:'In stock',low:'Low stock',out:'Out of stock'}
 const kinds = {increase:'Increase', decrease:'Decrease', set:'Set quantity', order:'Order'}
 export type Balance = Pick<Product,'id'|'name'|'image_url'|'stock'> & {
-  status:keyof typeof states; publication:string; low_stock_threshold:number; last_adjusted:string|null
+  available:number; status:keyof typeof states; publication:string; low_stock_threshold:number; last_adjusted:string|null
 }
 export type Movement = {
   id:number; product_id:number; before_qty:number; after_qty:number; delta:number
@@ -63,7 +63,7 @@ export default function Inventory({api,categories,back}:Props) {
             <Photo src={item.image_url}/>
             <span><strong>{item.name}</strong><span className="sub">#{item.id} · {item.publication}</span>
               <span className="sub">Last movement · {item.last_adjusted?date(item.last_adjusted):'None'}</span></span>
-            <span>{item.stock} units<span className="sub">Threshold {item.low_stock_threshold}</span></span>
+            <span>{item.stock} on hand<span className="sub">{item.available} available</span><span className="sub">Threshold {item.low_stock_threshold}</span></span>
             <span className={'status stock-'+item.status}>{states[item.status]}</span>
           </button>
         </li>)}</ul>

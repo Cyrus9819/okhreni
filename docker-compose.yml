@@ -17,6 +17,8 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://okhreni:change-this-db-password@db:5432/okhreni}
+    volumes:
+      - ./backend/.okhreni-media:/app/.okhreni-media
     ports: ["8000:8000"]
     depends_on:
       db:
@@ -27,6 +29,11 @@ services:
     environment:
       MEDIA_PROXY_TARGET: http://backend:8000
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api}
+    # Serve the checkout's Vite entry and assets even when reusing an older image.
+    volumes:
+      - ./frontend/src:/app/src:ro
+      - ./frontend/index.html:/app/index.html:ro
+      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
     ports: ["5173:5173"]
     depends_on: [backend]
 volumes:

@@ -4,3 +4,12 @@
 .account .panel { display:grid; gap:14px; padding:clamp(16px,4vw,36px); margin:16px 0 }
 .account .actions { margin-top:0 }
 .address-fields { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)) }
+.shopping .purchase { grid-template-columns:minmax(72px,22%) 1fr; align-items:center }
+.purchase p { margin:6px 0 12px }
+.purchase .actions { margin-top:12px }
+.purchase img { object-fit:contain }
+.shopping button { min-height:44px }
+@media(max-width:430px) {
+  .shopping .purchase { grid-template-columns:1fr }
+  .purchase img,.purchase .missing { width:110px }
+}

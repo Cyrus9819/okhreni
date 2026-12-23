@@ -1,3 +1,5 @@
+import { importGuest } from './guest'
+import Shopping from './Shopping'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { authenticated, expiry, message, request } from './session'
 import type { Order, User } from './types'
@@ -5,10 +7,10 @@ import { useResource } from './useResource'
 import './admin/admin.css'
 import './account.css'
 
-type Session = ReturnType<typeof authenticated> & {expires:number; logout:()=>Promise<void>}
+export type Session = ReturnType<typeof authenticated> & {expires:number; logout:()=>Promise<void>}
 type Props = {api:Session}
 type Submit = FormEvent<HTMLFormElement>
-type Saved = {
+export type Saved = {
   id:number; recipient:string; phone:string; province:string; district:string
   municipality:string; ward:number; locality:string; instructions:string; is_default:boolean
 }
@@ -36,7 +38,26 @@ export default function Account() {
   const [register,toggle]=useState(false)
   const [busy,lock]=useState(false)
   const [notice,tell]=useState('')
+  const [pending,setPending]=useState(false)
+  const checkout=location.hash==='#checkout'
+  async function connect(session:Session) {
+    lock(true)
+    tell('')
+    try {
+      const skipped=await importGuest(session)
+      setPending(false)
+      if(skipped) tell(skipped+' units could not be added because availability or quantity limits changed. Review your cart.')
+      else if(checkout) {
+        try {await session.send('/cart/checkout','POST')}
+        catch(err){tell(message(err))}
+      }
+    } catch {
+      setPending(true)
+      tell('Could not confirm the cart transfer. Review your account cart before checkout.')
+    } finally {lock(false)}
+  }
   function clear(session:Session,text:string) {
+    setPending(false)
     session.stop()
     start(current=>current===session?undefined:current)
     toggle(false)
@@ -69,6 +90,7 @@ export default function Account() {
         logout:()=>request<void>('/customer/logout',{method:'POST',headers:{Authorization:'Bearer '+token}}),
       }
       start(session)
+      await connect(session)
     } catch(error) {tell(message(error))}
     finally {lock(false)}
   }
@@ -83,7 +105,8 @@ export default function Account() {
   if(!api) return <main className="login">
     <div className="landscape"><a href="/" className="brand">OKHRENI</a></div>
     <form key={String(register)} onSubmit={enter}>
-      <small>Customer account</small><h1>{register?'Create account':'Sign in'}</h1>
+      <small>Customer account</small>
+      {checkout && <p>Sign in or register to continue checkout. Your cart will be saved to your account.</p>}<h1>{register?'Create account':'Sign in'}</h1>
       {register && <label>Full name<input name="full_name" required minLength={2} maxLength={120} autoComplete="name"/></label>}
       <label>Email address<input required type="email" name="email" autoComplete="username" maxLength={255}/></label>
       {register?<NewPassword/>:<label>Password<input name="password" required type="password" autoComplete="current-password"/></label>}
@@ -95,15 +118,29 @@ export default function Account() {
   </main>
   return <>
     <header><a href="/" className="brand">OKHRENI</a><nav>
-      <a href="/#shop" target="_blank" rel="noopener">Shop equipment</a>
+      <a href="/#shop" target="_blank" rel="noopener">Storefront</a>
       <button className="quiet" onClick={()=>logout(api)}>Sign out</button>
     </nav></header>
-    <Overview api={api} changed={()=>clear(api,'Password changed. Sign in again.')}/>
+    {busy?<main className="dashboard" role="status">Preparing your cart…</main>:pending?
+      <main className="dashboard"><p role="alert">{notice}</p>
+        <button onClick={()=>connect(api)}>Retry cart transfer</button>
+        <button className="outline" onClick={()=>setPending(false)}>Continue to account</button>
+      </main>:
+      <>{notice && <p role="status">{notice}</p>}<Overview api={api} changed={()=>clear(api,'Password changed. Sign in again.')}/></>}
   </>
 }
 
 function Overview({api,changed}:Props & {changed:()=>void}) {
-  const [section,show]=useState('Profile')
+  const [section,show]=useState(['#cart','#checkout'].includes(location.hash)?'Cart':location.hash.startsWith('#buy/')?'Shop':'Profile')
+  const [count,setCount]=useState<number>()
+  useEffect(()=>{
+    if(section==='Cart'||section==='Shop') return
+    const controller=new AbortController()
+    api.send<{items:{quantity:number}[]}>('/cart','GET',undefined,controller.signal)
+      .then(data=>{if(!controller.signal.aborted)setCount(data.items.reduce((n,i)=>n+i.quantity,0))})
+      .catch(()=>{})
+    return ()=>controller.abort()
+  },[api,section])
   const [saved,tell]=useState(false)
   const load=useCallback((signal:AbortSignal)=>api.send<User>(profile,'GET',undefined,signal),[api])
   const user=useResource(load)
@@ -111,10 +148,10 @@ function Overview({api,changed}:Props & {changed:()=>void}) {
     <small>My account</small>
     {user.status!=='ready'?<Pending failed={user.status==='error'} retry={user.retry}/>:<>
       <h1>{user.data.full_name}</h1><p>{user.data.email}</p>
-      <nav aria-label="Account">{['Profile','Saved addresses','Order history','Password'].map(name=>
-        <button key={name} className={section===name?'':'outline'} aria-pressed={section===name} onClick={()=>{tell(false);show(name)}}>{name}</button>)}</nav>
+      <nav aria-label="Account">{['Shop','Cart','Profile','Saved addresses','Order history','Password'].map(name=>
+        <button key={name} className={section===name?'':'outline'} aria-pressed={section===name} onClick={()=>{tell(false);show(name)}}>{name}{name==='Cart' && count!==undefined?' ('+count+')':''}</button>)}</nav>
       {saved && <p role="status">Profile saved.</p>}
-      {section==='Saved addresses'?<Addresses api={api}/>:section==='Order history'?<Orders api={api}/>:
+      {section==='Shop'||section==='Cart'?<Shopping key={section} api={api} section={section} show={show} count={setCount}/>:section==='Saved addresses'?<Addresses api={api}/>:section==='Order history'?<Orders api={api}/>:
         <Settings key={section} api={api} user={user.data} password={section==='Password'} refresh={()=>{tell(true);user.retry()}} changed={changed}/>}
     </>}
   </main>
@@ -216,7 +253,7 @@ function Orders({api}:Props) {
     {orders.data.slice(0,10).map(o=><article className="panel" key={o.id}>
       <h2>{o.order_number}</h2><p>{new Date(o.created_at).toLocaleDateString()} · {o.status.replaceAll('_',' ')}</p>
       {o.items.map(i=><p key={i.product_id}>{i.product_name} × {i.quantity}</p>)}
-      <strong>Total · NPR {o.total_npr.toLocaleString('en-IN')}</strong>
+      <strong>{o.delivery_pending?'Subtotal · delivery charge pending':'Total'} · NPR {o.total_npr.toLocaleString('en-IN')}</strong>
     </article>)}
     {(page>0 || orders.data.length>10) && <div className="pager">
       <button disabled={!page} onClick={()=>{turn(page-1);orders.retry()}}>Previous</button>

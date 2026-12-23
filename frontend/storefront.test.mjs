@@ -65,6 +65,7 @@ test('production storefront in Chrome',{skip:!process.env.CHROME_BIN,timeout:250
   await waitFor('Out of stock')
   await waitFor('Image unavailable')
   await layouts('.cards a')
+  assert.equal(await evaluate("document.querySelector('.bag').hash"),'#cart')
   await send('Runtime.evaluate',{expression:"document.querySelector('.cards img').decode()",awaitPromise:true})
   assert.equal(await evaluate("document.querySelector('.cards img')?.naturalWidth"),1)
   await evaluate("document.querySelectorAll('.groups a')[1].click()")

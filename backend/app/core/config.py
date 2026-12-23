@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     app_env: Literal["production", "development", "test"] = "production"
     secret_key: str = Field(default="", repr=False, validate_default=True)
     access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
+    reservation_seconds: int = Field(default=300, ge=30, le=3600)
     admin_token_minutes: int = Field(default=15, ge=1, le=60)
     media_storage: Literal["local", "s3"] = "local"
     media_directory: str = ".okhreni-media"

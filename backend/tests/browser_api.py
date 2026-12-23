@@ -40,6 +40,16 @@ def serve():
                 is_active=False,
             )
         )
+        db.flush()
+        db.add(
+            Product(
+                name="Checkout fixture",
+                slug="checkout-fixture",
+                stock=4,
+                price_npr=25,
+                is_active=True,
+            )
+        )
         db.commit()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
