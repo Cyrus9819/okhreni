@@ -1,27 +1,23 @@
 """Run the same catalogue contract against in-memory SQLite and isolated PostgreSQL."""
 
-import os
 import sqlite3
-from secrets import token_urlsafe
 from datetime import datetime, timezone
+from secrets import token_urlsafe
 from unittest.mock import Mock
-from pathlib import Path
-from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
-from sqlalchemy.engine import URL, make_url
-from sqlalchemy.exc import ArgumentError, IntegrityError
-from sqlalchemy.orm import Session
-
-from app.core.config import settings
-from app.db.session import get_db
-from app.main import app
 from app.models import Category, Product
 from app.seed_categories import CategoryConflict, initialize_categories
+from conftest import (
+    DRIVER_OVERRIDES,
+    TEST_ENDPOINT,
+    TEST_ROLE,
+    checked_url,
+    isolated_engine,
+)
+from sqlalchemy import select
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 
 EXPECTED = {
     "pull-up-equipment": "Pull-up Equipment",
@@ -31,36 +27,6 @@ EXPECTED = {
     "gymnastics-equipment": "Gymnastics Equipment",
     "accessories": "Accessories",
 }
-
-
-TEST_ROLE = "okhreni_test"
-TEST_DB = "okhreni_catalog_test"
-TEST_ENDPOINT = "postgresql+psycopg://127.0.0.1:6000/okhreni_catalog_test"
-
-
-def checked_url(raw, application_url):
-    try:
-        url = make_url(raw or "")
-        normal = make_url(application_url)
-        if (
-            url.drivername == "postgresql+psycopg"
-            and url.host == "127.0.0.1"
-            and url.port is not None
-            and 0 < url.port <= 65535
-            and url.port != 5432
-            and url.username is None
-            and url.password is None
-            and url.database == TEST_DB
-            and not url.query
-            and normal.database != url.database
-        ):
-            return url
-    except (ArgumentError, ValueError):
-        pass
-    raise ValueError(
-        "Missing or unsafe TEST_DATABASE_URL. Use a dedicated disposable PostgreSQL "
-        "service as described in docs/ARCHITECTURE.md."
-    )
 
 
 @pytest.mark.parametrize(
@@ -93,50 +59,6 @@ def test_separate_application_database():
     assert checked_url(TEST_ENDPOINT, "sqlite://").port == 6000
     with pytest.raises(ValueError, match="TEST_DATABASE_URL"):
         checked_url(TEST_ENDPOINT, TEST_ENDPOINT)
-
-
-# Psycopg resolves hostaddr separately from host. Service files can also
-# supply parameters absent from the URL. Keep the CI service self-contained.
-DRIVER_OVERRIDES = (
-    "PGHOST",
-    "PGHOSTADDR",
-    "PGPORT",
-    "PGSERVICE",
-    "PGSERVICEFILE",
-    "PGSYSCONFDIR",
-    "PGDATABASE",
-    "PGUSER",
-    "PGOPTIONS",
-)
-
-
-def isolated_engine(env, application_url, factory=create_engine):
-    endpoint = checked_url(env.get("TEST_DATABASE_URL"), application_url)
-    conflicts = [key for key in DRIVER_OVERRIDES if env.get(key)]
-    if conflicts:
-        raise ValueError(
-            "Unsafe PostgreSQL test configuration: remove " + ", ".join(conflicts)
-        )
-    user = env.get("TEST_DATABASE_USER")
-    password = env.get("TEST_DATABASE_PASSWORD")
-    if user != TEST_ROLE or not password or not password.strip() or "\x00" in password:
-        raise ValueError(
-            "Missing or unsafe TEST_DATABASE_USER or TEST_DATABASE_PASSWORD"
-        )
-    # Keep credentials separate from URL syntax, including reserved characters.
-    url = URL.create(
-        endpoint.drivername,
-        username=user,
-        password=password,
-        host=endpoint.host,
-        port=endpoint.port,
-        database=endpoint.database,
-    )
-    return factory(
-        url,
-        connect_args={"hostaddr": "127.0.0.1", "connect_timeout": 5},
-        hide_parameters=True,
-    )
 
 
 def synthetic_env():
@@ -213,103 +135,6 @@ def test_ci_connection_pins_network_address(caplog, capsys):
         env["TEST_DATABASE_PASSWORD"]
         not in str(url) + repr(url) + output.out + output.err + caplog.text
     )
-
-
-@pytest.fixture(params=["memory", "postgres"])
-def db(request):
-    postgres = request.param == "postgres"
-    if postgres:
-        try:
-            engine = isolated_engine(os.environ, settings.database_url)
-        except ValueError as error:
-            pytest.fail(str(error), pytrace=False)
-    else:
-        engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-
-    try:
-        with engine.connect() as connection:
-            schema = "catalog_" + uuid4().hex if postgres else None
-            owner = None
-            transaction = connection.begin()
-            try:
-                owner = prepare_schema(connection, schema)
-                assert (
-                    transaction.is_active
-                    and connection.get_transaction() is transaction
-                )
-                with Session(
-                    connection, join_transaction_mode="create_savepoint"
-                ) as session:
-                    yield session
-                assert (
-                    transaction.is_active
-                    and connection.get_transaction() is transaction
-                )
-                if schema:
-                    assert transaction_identity(connection) == owner
-                    assert connection.scalar(text("SELECT current_schema()")) == schema
-            finally:
-                transaction.rollback()
-                if owner is not None:
-                    # A new transaction must see neither the schema nor its relations.
-                    assert connection.scalar(
-                        text("SELECT to_regnamespace(:name) IS NULL"), {"name": schema}
-                    )
-                    for table in MIGRATED_TABLES:
-                        assert connection.scalar(
-                            text("SELECT to_regclass(:table) IS NULL"),
-                            {"table": f"{schema}.{table}"},
-                        )
-                    connection.rollback()
-    finally:
-        engine.dispose()
-
-
-MIGRATED_TABLES = {"categories", "products", "alembic_version"}
-
-
-def transaction_identity(connection):
-    return connection.exec_driver_sql("SELECT pg_backend_pid(), txid_current()").one()
-
-
-def prepare_schema(connection, schema):
-    if schema:
-        identity = connection.exec_driver_sql(
-            "SELECT current_database(), current_user"
-        ).one()
-        if tuple(identity) != (TEST_DB, TEST_ROLE):
-            pytest.fail("Unexpected PostgreSQL test database or role")
-        connection.exec_driver_sql(f"CREATE SCHEMA {schema}")
-        connection.exec_driver_sql(f"SET LOCAL search_path TO {schema}")
-        assert connection.scalar(text("SELECT current_schema()")) == schema
-        # Only this backend transaction can see the newly created schema.
-        owner = transaction_identity(connection)
-    else:
-        connection.exec_driver_sql("PRAGMA foreign_keys=ON")
-        connection.exec_driver_sql("BEGIN")
-
-    config = Config()
-    directory = Path(__file__).resolve().parents[1] / "alembic"
-    config.set_main_option("script_location", str(directory))
-    config.attributes["connection"] = connection
-    command.upgrade(config, "head")
-    if schema:
-        assert transaction_identity(connection) == owner
-        assert connection.scalar(text("SELECT current_schema()")) == schema
-        tables = connection.scalars(
-            text("SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = :name"),
-            {"name": schema},
-        )
-        assert MIGRATED_TABLES <= set(tables)
-        assert connection.scalar(text("SELECT version_num FROM alembic_version"))
-        return owner
-
-
-@pytest.fixture
-def client(db, monkeypatch):
-    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: db)
-    with TestClient(app) as http:
-        yield http
 
 
 def get_json(client, path, status=200):

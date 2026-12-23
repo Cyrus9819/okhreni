@@ -6,6 +6,13 @@
 
 The legacy `App.tsx` and its stylesheet are retained as inactive source. Account, cart, checkout, payment and admin interfaces have no public route in this build. Reconnecting them requires separate approval. This UI boundary does not change backend route access or replace server-side authorization.
 
+## Catalogue administration
+
+See [Catalogue API and operator guide](CATALOGUE.md) for migrations 0002 through 0004,
+admin provisioning, login throttling, session revocation and product state changes.
+The public application still mounts only the storefront. The admin API is
+available to authorised clients independently of the legacy UI.
+
 ## Implementation snapshot and target
 
 The flow below describes existing source, without runtime verification. For the approved target see [requirements](../project-docs/REQUIREMENTS.md) and [architecture](../project-docs/ARCHITECTURE.md). Mandatory checkout login aligns with pilot scope. Fixed delivery fees and order-time deductions are implementation choices under review. Wallet orders can consume stock despite missing payment integrations. The current status update bypasses the required hold. Timed reservations, manual delivery confirmation, recorded exceptions, cancellation release and return requests remain implementation gaps.
@@ -51,19 +58,23 @@ name or slug aborts the operation. Review the reported row and its product links
 before retrying. The legacy Training Equipment (`training-equipment`) row stays
 intact because existing products may reference it. Product classification requires
 owner approval. Empty groups are expected until products are assigned.
-The separate `python -m app.seed` command creates demo products and an admin in
-development and is unnecessary for category initialization.
+Both the service and initializer import canonical definitions from `app.taxonomy`.
+The separate demo command requires explicit confirmation on a dedicated local
+development database. See [operator restrictions](CATALOGUE.md#operator-access).
 
 ### Catalogue contract and local checks
 
 The API lists categories by name and active products newest first. Products with
-equal creation timestamps have no defined tie order. The optional `q` filter
+equal creation timestamps use descending product ID as the tie breaker. The optional `q` filter
 matches product names using SQL ILIKE. The storefront also searches descriptions
 locally. A category filter uses the exact slug. Empty and unknown categories
 both return HTTP 200 with an empty list. Active uncategorised products remain
-in the unfiltered list. Missing and archived details return HTTP 404.
+in the unfiltered list when they meet the public response contract. Invalid
+records are filtered before pagination. Missing, invalid, unpublished and
+archived products return HTTP 404 for a well-formed public detail request.
+The admin view preserves stored values and reports publication issues.
 
-From `backend/`, run `python -m pytest -q -k 'not postgres'` for the health
+From `backend/`, run `APP_ENV=test python -m pytest -q -k 'not postgres'` for the health
 check, connection guards and in-memory SQLite contract cases. These tests
 apply the existing Alembic migration to a fresh in-memory database. They
 require neither a running database nor the category initialization command.
@@ -98,16 +109,25 @@ tracked files, command arguments, logs and shell history.
 
 Psycopg can resolve the network address independently of the URL host. Before
 engine creation the fixture rejects nonempty PGHOST, PGHOSTADDR, PGPORT,
-PGSERVICE, PGSERVICEFILE, PGSYSCONFDIR, PGDATABASE, PGUSER and PGOPTIONS.
+PGSERVICE, PGSERVICEFILE, PGSYSCONFDIR, PGDATABASE, PGUSER, PGOPTIONS, PGPASSWORD and PGPASSFILE.
 It explicitly pins libpq hostaddr to 127.0.0.1 and checks the connected database
 and role before creating anything. Run only on a trusted runner where the
 mapped port belongs to the disposable service. Loopback and matching names
 cannot establish that a port is free of forwarding or that a database is disposable.
 
-Each PostgreSQL case creates a unique schema in a fixture-owned transaction.
+Each sequential PostgreSQL case creates a unique schema in a fixture-owned transaction.
 Alembic uses that connection. The tests check the active schema, migrated
 tables, version record and transaction identity. FastAPI uses a session with
 savepoints. Teardown rolls back the outer transaction and checks that the
 schema and migrated tables are absent. This depends on transactional migrations
 that respect the search path. Review any future autocommit or explicitly
 schema-qualified operations before including them in this test setup.
+
+The concurrency suite uses the same guarded endpoint and identity checks, then
+commits its own random schema. Each worker transaction selects that schema
+locally, checks its OID and database identity and applies lock and statement
+timeouts. Barrier tests check distinct backend process IDs. Cleanup verifies
+the identity again before dropping just that schema and checks its absence.
+Only use a disposable cluster. An interrupted test process can leave a schema
+behind until the entire temporary service is discarded. The full suite runs
+under the existing CI job. Local runs need `APP_ENV=test` or a valid signing key.

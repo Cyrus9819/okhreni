@@ -31,8 +31,15 @@ function named(value: unknown) {
     !!value.name.trim() && typeof value.slug === 'string' && !!value.slug.trim()
 }
 
+function visibleProductName(name: string) {
+  // Preserve joiners used within Nepali words, but require visible content.
+  return !name.includes('\uFEFF') && /[\p{L}\p{N}\p{P}\p{S}]/u.test(
+    name.replace(/[\u115F\u1160\u2800\u3164\uFFA0]/gu, '')
+  )
+}
+
 export function product(value: unknown): Product {
-  if (!record(value) || !named(value) || typeof value.description !== 'string' ||
+  if (!record(value) || !named(value) || typeof value.name !== 'string' || !visibleProductName(value.name) || typeof value.description !== 'string' ||
       !positive(value.price_npr) || !(value.stock === 0 || positive(value.stock)) ||
       !(value.category_id === null || positive(value.category_id)) ||
       !(value.image_url === null || typeof value.image_url === 'string') ||

@@ -1,14 +1,59 @@
 from datetime import datetime, timedelta, timezone
-from jose import jwt, JWTError
+from secrets import token_urlsafe
+
+from jose import JWTError, jwt
 from passlib.context import CryptContext
+
 from app.core.config import settings
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 ALGORITHM = "HS256"
-def hash_password(password: str) -> str: return pwd_context.hash(password)
-def verify_password(password: str, hashed: str) -> bool: return pwd_context.verify(password, hashed)
-def create_access_token(subject: str) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    return jwt.encode({"sub": subject, "exp": exp}, settings.secret_key, algorithm=ALGORITHM)
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    return pwd_context.verify(password, hashed)
+
+
+def create_access_token(subject: str, *, admin: bool = False) -> str:
+    minutes = (
+        settings.admin_token_minutes if admin else settings.access_token_expire_minutes
+    )
+    exp = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    return jwt.encode(
+        {"sub": subject, "exp": exp, "jti": token_urlsafe(24), "admin_session": admin},
+        settings.secret_key,
+        algorithm=ALGORITHM,
+    )
+
+
 def decode_token(token: str) -> str | None:
-    try: return jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM]).get("sub")
-    except JWTError: return None
+    session = decode_session(token)
+    return session[0] if session else None
+
+
+def decode_session(token: str) -> tuple[str, bool] | None:
+    try:
+        claims = jwt.decode(
+            token,
+            settings.secret_key,
+            algorithms=[ALGORITHM],
+            options={"require_exp": True, "require_sub": True},
+        )
+        subject = claims["sub"]
+        admin = claims.get("admin_session", False)
+        if type(admin) is not bool:
+            return None
+        if (
+            subject.isascii()
+            and subject.isdecimal()
+            and len(subject) <= 10
+            and 0 < int(subject) <= 2147483647
+        ):
+            return subject, admin
+    except (JWTError, ValueError, TypeError):
+        pass
+    return None
