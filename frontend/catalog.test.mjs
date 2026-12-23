@@ -63,3 +63,13 @@ test('image origin is checked after URL parsing',()=>{
   }
   for(const path of ['/photo',origin+'/photo']) assert.equal(imageUrl(path,origin),origin+'/photo')
 })
+
+test('product names preserve Nepali joiners and reject invisible names', async () => {
+  const {readFile} = await import('node:fs/promises')
+  const vectors = JSON.parse(await readFile(new URL('./product-names.json', import.meta.url), 'utf8'))
+  for (const [name, expected] of vectors) {
+    const row = {...fixture, name}
+    if (expected === null) assert.throws(() => products([row]))
+    else assert.deepEqual(products([row]), [row])
+  }
+})

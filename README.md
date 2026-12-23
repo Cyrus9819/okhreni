@@ -3,7 +3,7 @@
 A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + TypeScript + Vite, FastAPI, SQLAlchemy, PostgreSQL, Alembic and Docker Compose.
 
 ## What is included
-- Responsive storefront with category/search filtering, product detail, cart and checkout.
+- Responsive storefront with category/search filtering and product detail. See [catalogue management](docs/CATALOGUE.md) for the admin API and migration notes.
 - FastAPI endpoints for products, categories, registration/login, orders and admin operations.
 - JWT authentication with customer/admin roles and password hashing.
 - Stock-aware order creation in a database transaction.
@@ -14,18 +14,19 @@ A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + Ty
 
 ## Run locally (Docker)
 1. Install Docker Desktop.
-2. Copy `.env.example` to `.env`. Change `SECRET_KEY` and the admin password.
+2. Copy `.env.example` to `.env`. Replace all placeholders, including a unique random `SECRET_KEY` (generate 32 random bytes and encode as 64 hex characters).
 3. Run:
    ```bash
    docker compose up --build
    ```
 4. Open storefront: http://localhost:5173
 5. API docs: http://localhost:8000/docs
-6. Seed demo data and admin:
+6. After verifying the target development database, initialize categories and provision an admin interactively:
    ```bash
-   docker compose exec backend python -m app.seed
+   docker compose exec backend python -m app.seed_categories
+   docker compose exec backend python -m app.provision_admin
    ```
-   Admin login defaults are in `.env.example`. Change them before use.
+   The optional demo seed requires development mode, explicit confirmation and a separate loopback demo database. See [operator restrictions](docs/CATALOGUE.md#operator-access). Existing administrators require explicit rotation as described in the catalogue guide.
 
 ## Run without Docker
 Backend (Python 3.11+):
@@ -34,10 +35,11 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp ../.env.example .env
+# Configure DATABASE_URL and SECRET_KEY securely for this environment first.
 alembic upgrade head
-python -m app.seed
-uvicorn app.main:app --reload
+python -m app.seed_categories
+python -m app.provision_admin
+uvicorn app.main:app --reload --no-proxy-headers
 ```
 Frontend:
 ```bash

@@ -1,9 +1,10 @@
 from logging.config import fileConfig
+
 from alembic import context
-from sqlalchemy import engine_from_config, pool
 from app.core.config import settings
 from app.db.base import Base
-from app.models import user, product, order  # noqa: F401
+from app.models import order, product, user  # noqa: F401
+from sqlalchemy import create_engine, make_url, pool
 
 config = context.config
 if config.config_file_name:
@@ -11,9 +12,16 @@ if config.config_file_name:
 target_metadata = Base.metadata
 
 
+def migration_url():
+    try:
+        return make_url(settings.database_url)
+    except Exception:
+        raise RuntimeError("Invalid migration database configuration") from None
+
+
 def run_migrations_offline():
     context.configure(
-        url=settings.database_url,
+        url=migration_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -34,13 +42,17 @@ def run_migrations_online():
     if supplied is not None:
         migrate(supplied)
         return
-    config.set_main_option("sqlalchemy.url", settings.database_url)
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
-    with connectable.connect() as connection:
+    # Keep the URL out of ConfigParser, including percent-encoded credentials.
+    try:
+        engine = create_engine(
+            migration_url(), poolclass=pool.NullPool, hide_parameters=True
+        )
+        connection = engine.connect()
+    except Exception:
+        raise RuntimeError(
+            "Migration database connection failed. Check configuration and access."
+        ) from None
+    with connection:
         migrate(connection)
 
 

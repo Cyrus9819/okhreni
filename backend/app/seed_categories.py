@@ -5,15 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models.product import Category
-
-CANONICAL_CATEGORIES = (
-    ("Pull-up Equipment", "pull-up-equipment"),
-    ("Parallettes", "parallettes"),
-    ("Dip Equipment", "dip-equipment"),
-    ("Resistance Training", "resistance-training"),
-    ("Gymnastics Equipment", "gymnastics-equipment"),
-    ("Accessories", "accessories"),
-)
+from app.taxonomy import CANONICAL_CATEGORIES
 
 
 class CategoryConflict(ValueError):
