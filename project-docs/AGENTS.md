@@ -53,7 +53,7 @@ Check supported stable dependency versions at implementation time. Do not blindl
 - Products are ready stock.
 - Prevent overselling using database transactions and safe concurrency control.
 - Preserve historical product name and unit price on order items.
-- The 24-hour dispatch hold is an internal operational rule calculated using server time and stored in UTC.
+- Dispatch eligibility uses the configured operational delay and trusted server time in UTC. No fixed delay is mandated.
 - Backend must block dispatch before `dispatch_eligible_at` unless an authorised admin approves early dispatch with recorded approver, timestamp and reason. Always block unresolved cancellation requests. Record actual dispatch separately.
 - Do not mark an order shipped before actual dispatch.
 - Customer-facing messages must be truthful and comply with approved policy and applicable law.
@@ -90,7 +90,7 @@ Check supported stable dependency versions at implementation time. Do not blindl
 - Include negative and permission tests, not just happy paths.
 - Test concurrency-sensitive stock operations.
 - Test duplicate and invalid payment callbacks.
-- Test the 24-hour dispatch boundary.
+- Test the configured dispatch boundary and zero delay.
 - Report tests not run and why.
 - Never fabricate test output.
 

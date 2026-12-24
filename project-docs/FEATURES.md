@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Use [R1–R11](REQUIREMENTS.md) alongside this original feature inventory. Sections 1.5–1.7 now require accounts and saved details for the private pilot. Sections 2.4 and 3.3 require timed reservations before order allocation. Sections 3.1–3.4 now include audited early dispatch, a separate cancellation request window, returns and manual delivery confirmation. Section 4 is subject to the activation gates in R6. Retain reporting, accessibility, security and historical record requirements.
+Use [R1–R11](REQUIREMENTS.md) alongside the [checkout](../docs/CHECKOUT.md) and [operations](../docs/OPERATIONS.md) guides. Both account and guest orders use COD, manual delivery confirmation and administrator-reviewed requests at all stages.
 
 ## 1. Customer storefront
 
@@ -32,7 +32,7 @@ Use [R1–R11](REQUIREMENTS.md) alongside this original feature inventory. Secti
 
 ### 1.5 Checkout
 - Collect only the information needed to fulfil the order.
-- Private pilot checkout requires a registered, signed-in customer. Guest checkout is excluded.
+- Offer guest checkout and sign-in as distinct options. Never infer account ownership from matching contact details.
 - Capture customer name, phone, delivery address, locality/municipality/district, and delivery notes as required.
 - Show an order summary and total before order submission.
 - Validate delivery coverage and delivery charge using server-side rules.
@@ -45,7 +45,7 @@ Use [R1–R11](REQUIREMENTS.md) alongside this original feature inventory. Secti
 - Do not mark an order shipped until it has actually been handed to the delivery provider or dispatched according to the owner's process.
 
 ### 1.7 Customer accounts — private pilot
-Require registration and password login. Customers provide their full name, phone number and delivery address, can save their details and can view their own previous orders.
+Registration is optional. Password accounts provide saved details and order history. Guests receive private access to a single order.
 
 ## 2. Admin dashboard
 
@@ -94,9 +94,9 @@ Require registration and password login. Customers provide their full name, phon
 
 ## 3. Order and fulfilment rules
 
-### 3.1 Internal 24-hour hold
-- Internal operational rule: an order is not eligible for dispatch until 24 hours after order creation, unless an authorised admin explicitly handles an exceptional case under an approved policy.
-- Store `created_at` and a server-calculated `cancellation_deadline` or `dispatch_eligible_at` in UTC.
+### 3.1 Configurable dispatch safeguard
+- Apply the configured delay or an audited early exception. Pending cancellation always blocks dispatch.
+- Store creation and dispatch eligibility in UTC. Requests have no time cutoff.
 - Do not calculate this deadline using the customer's device clock.
 - The admin dashboard should clearly show remaining hold time and eligibility.
 - A scheduled job is not required for correctness; dispatch eligibility must be checked by the backend whenever dispatch is attempted.
@@ -104,7 +104,7 @@ Require registration and password login. Customers provide their full name, phon
 
 ### 3.2 Cancellation
 - Cancellation eligibility and process must be confirmed against the owner's policy and applicable law.
-- Provide a clear cancellation request/action where required.
+- Accept guest and account requests at any stage. Review every request and explain the decision. After handoff coordinate return and inspection.
 - Prevent dispatch while a valid cancellation request is unresolved.
 - If payment has been captured, cancellation may require a refund workflow.
 - Do not promise instant refunds unless the payment provider confirms that behaviour.
@@ -120,9 +120,9 @@ Require registration and password login. Customers provide their full name, phon
 - Courier provider, delivery regions, rates, tracking format, and integration are TBD.
 - Record actual dispatch time and tracking details only when known.
 
-## 4. Payments — pending business confirmation
+## 4. Payments — manual COD and future wallets
 - Candidate methods: eSewa and Khalti.
-- Cash on delivery is TBD.
+- COD is the only operational method. Both wallets display Coming Soon and remain disabled.
 - Merchant onboarding and test credentials are prerequisites.
 - Implement provider-specific adapters behind a common payment interface where practical.
 - Do not mark payment paid based only on a frontend redirect/query parameter.

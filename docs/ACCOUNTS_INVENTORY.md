@@ -2,10 +2,10 @@
 
 ## Upgrade and recovery
 
-The API and both dashboards require `0007_cart_merge` (after `0006_checkout`). For an existing
+The API and both dashboards require `0010_guest_events` (after `0009_guest_checkout`). For an existing
 installation follow the [backup and recovery checklist](CATALOGUE.md#recovery-checklist).
 Preserve container-local media separately before any container recreation.
-Compose starts migrations automatically when starting the backend. Do not start
+Compose checks the database revision at startup and refuses a mismatch. Do not start
 it against an unverified target. Pause writers, verify the database identity,
 back up and test a restore. Compare the following read-only result before and
 after migration. Use the same PostgreSQL client time zone and date settings.
@@ -65,16 +65,18 @@ Unversioned customer tokens require a fresh login. Admin sessions retain their
 grant and digest checks. Password verification and hashing run outside the
 transaction, followed by a locked identity recheck before a password change.
 
-The current API uses explicit bearer headers and credential-free CORS. Both
-interfaces keep tokens only in memory, omit cookies and stop pending session
-requests when signed out. Reload or leaving the page clears local access.
-Use Sign out to revoke server access. If the request fails the token may work
-until expiry (customer default 60 minutes via ACCESS_TOKEN_EXPIRE_MINUTES).
-There is no automatic browser credential to send in a cross-site form.
-Memory tokens still require protection against injected scripts. Require
-HTTPS, a restrictive script policy, exact trusted CORS origins and protected
-logs. A persistent HttpOnly cookie would require a coordinated origin, CSRF
-and session transport change. No browser storage or new cookie flow is used.
+Browser registration and customer login use `X-Customer-Session: 1` and
+credentialed requests. The response gives remaining seconds and sets a
+host-only HttpOnly `okhreni_customer` cookie scoped to `/api`, SameSite Strict
+and Secure in production. API clients without the header retain bearer login.
+GET `/api/auth/customer-session` validates the cookie on account load without
+extending the fixed lifetime (default 60 minutes via ACCESS_TOKEN_EXPIRE_MINUTES).
+Logout and password changes invalidate the session version and clear the cookie.
+The [dashboard](CATALOGUE.md#dashboard-authentication) has its own cookie,
+header and inactivity deadline. Requests selecting both cookie roles are rejected.
+Use HTTPS, explicit trusted CORS origins and same-site frontend and API hosts.
+Never log cookies or authorization headers. If logout fails, retry before leaving
+a shared device.
 
 customer_addresses references users.id. Send recipient, phone (8–10 digits,
 optional 0 or +977 prefix), province, district, municipality, ward (integer
@@ -82,7 +84,7 @@ optional 0 or +977 prefix), province, district, municipality, ward (integer
 government address registry. The first address becomes default. Deleting
 the default promotes the oldest remaining ID. An owner row lock serializes
 changes and a partial unique index limits defaults to one per user. The
-existing orders.user_id is a required foreign key. No guest backfill or email
+orders.user_id foreign key remains required for account orders. Guest orders have a null owner and a separate guest name. No guest backfill or contact
 matching occurs. An owner/date/ID index and batched item loading support
 history. Profile and address changes never rewrite order snapshots.
 
@@ -99,7 +101,7 @@ warnings. Negative legacy balances display as out and need correction.
 | Method and path | Contract |
 | --- | --- |
 | GET /api/admin/inventory | q, category slug, status (in, low, out), offset and limit. Shows publication, current units, threshold and latest movement time. |
-| POST /api/admin/inventory/{product_id}/adjustments | kind (increase, decrease, set), integer quantity and mandatory reason up to 500 characters. For set, expected_stock is required and a stale value returns 409. Returns the movement (201). |
+| POST /api/admin/inventory/{product_id}/adjustments | kind (increase, decrease, set), integer quantity and mandatory reason up to 500 characters. The dashboard sends expected_stock on every adjustment. Stale values return 409. The API requires it for set. After a timeout inspect history before retrying a relative adjustment. Returns the movement (201). |
 | PUT /api/admin/inventory/{product_id}/threshold | low_stock_threshold, integer 0–2147483647. No quantity change or movement. |
 | GET /api/admin/inventory/movements | Optional product_id and kind (including order), sort asc or desc by date then ID, offset and limit. |
 
@@ -142,5 +144,4 @@ The development database and media must never be used as browser fixtures.
 
 Before pilot review account recovery, privacy, backups, access and abuse
 controls. See [checkout limitations](CHECKOUT.md) for reservation timing,
-order conversion and delivery charges. Payment activation, dispatch,
-notifications and deployment are outside these account operations.
+order conversion and delivery charges. See [operations](OPERATIONS.md) for dispatch and COD. Deployment and notifications remain separate.

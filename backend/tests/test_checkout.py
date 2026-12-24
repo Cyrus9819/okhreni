@@ -353,3 +353,42 @@ def test_guest_merge(db, client):
     assert client.get(C, headers=a).json()["items"][0]["quantity"] == 30
     assert db.scalar(select(Reservation)) is None
     assert db.scalar(select(InventoryMovement)) is None
+
+
+def test_postgres_reservation_vs_adjustment(postgres_workers):
+    with Session(postgres_workers) as db:
+        setup(db)
+        with db.begin():
+            db.add(CartItem(user_id=1, product_id=1, quantity=3))
+    start = Barrier(2)
+
+    def run(reserve):
+        with Session(postgres_workers) as db:
+            db.connection()
+            start.wait(timeout=5)
+            try:
+                if reserve:
+                    cart.begin(db, 1)
+                else:
+                    inventory.adjust(
+                        db,
+                        1,
+                        Adjustment(
+                            kind="decrease",
+                            quantity=1,
+                            reason="Count correction",
+                            expected_stock=3,
+                        ),
+                        2,
+                    )
+                return True
+            except HTTPException as err:
+                assert err.status_code == 409
+                return False
+
+    with ThreadPoolExecutor(2) as pool:
+        assert sum(pool.map(run, [True, False])) == 1
+    with Session(postgres_workers) as db:
+        held = availability.counts(db, [1]).get(1, 0)
+        assert (db.get(Product, 1).stock, held) in {(3, 3), (2, 0)}
+        assert len(db.scalars(select(InventoryMovement)).all()) == int(held == 0)

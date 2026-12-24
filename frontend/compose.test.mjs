@@ -51,11 +51,11 @@ test('Compose serves branded storefront, local photos and proxied product media'
     await evaluate(`(()=>{
       const product=${JSON.stringify(item)}
       const user={role:${JSON.stringify(route==='/admin'?'admin':'customer')},full_name:'Browser fixture',email:'test@example.com'}
-      const token='fixture.'+btoa(JSON.stringify({exp:Date.now()/1000+300}))+'.fixture'
       const line={...product,product_id:product.id,quantity:1,available:product.stock,line_total_npr:product.price_npr}
       const cart={items:[line],subtotal_npr:product.price_npr,server_time:100}
       const responses={
-        '/api/auth/login':{user,access_token:token},
+        '/api/auth/login':{remaining:user.role==='admin'?600:3600},
+        '/api/auth/admin-session':{remaining:600},
         '/api/categories':[],
         '/api/admin/products':[product],
         '/api/admin/inventory':[{...product,status:'in',publication:'published',available:product.stock,low_stock_threshold:5}],

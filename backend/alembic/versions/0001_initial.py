@@ -1,6 +1,5 @@
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 revision = "0001_initial"
 down_revision = None
 branch_labels = None
@@ -52,4 +51,8 @@ def upgrade():
         sa.Column("quantity", sa.Integer(), nullable=False),
         sa.Column("line_total_npr", sa.Integer(), nullable=False))
 def downgrade():
-    op.drop_table("order_items"); op.drop_table("orders"); op.drop_table("products"); op.drop_table("categories"); op.drop_table("users")
+    op.drop_table("order_items")
+    op.drop_table("orders")
+    op.drop_table("products")
+    op.drop_table("categories")
+    op.drop_table("users")

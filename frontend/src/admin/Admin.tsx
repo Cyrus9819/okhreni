@@ -1,66 +1,37 @@
+import Operations from './Operations'
 import Inventory from './Inventory'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, LockKeyhole, LogOut, PackageOpen, Plus, Search } from 'lucide-react'
 import { useResource } from '../useResource'
 import type { Category } from '../types'
-import { adminClient, login, message, pageSize, type Client, type Filters } from './client'
+import { pageSize, type Client, type Filters } from './client'
 import { Editor, Photo, Status } from './Editor'
 import './admin.css'
 
-type Session = { api: Client; expires: number }
+import { useAdminSession } from './useAdminSession'
+
+function sectionName() {
+  return location.hash==='#inventory' ? 'Inventory' : location.hash==='#operations' ? 'Operations' : 'Catalogue'
+}
 
 export default function Admin() {
-  const [session, setSession] = useState<Session>()
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    document.title = 'Catalogue administration · OKHRENI'
-    if (!session) return
-    const clear = () => {
-      session.api.stop()
-      setSession(undefined)
-      setNotice('Session ended. Sign in again.')
+  const {api,checking,notice,busy,signIn,signOut}=useAdminSession()
+  const [section,setSection]=useState(sectionName)
+  useEffect(()=>{
+    const change=()=>{
+      if(sectionName()===section) return
+      if(document.querySelector('[data-unsaved=true]') && !confirm('Discard unsaved changes?')) {
+        history.replaceState(null,'','#'+section.toLowerCase())
+        return
+      }
+      setSection(sectionName())
+      window.scrollTo(0,0)
     }
-    const timer = setTimeout(clear, session.expires - Date.now())
-    window.addEventListener('pagehide', clear)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('pagehide', clear)
-    }
-  }, [session])
-
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    setBusy(true)
-    setNotice('')
-    try {
-      const {token,expires} = await login(String(form.get('email')).trim(), String(form.get('password')))
-      const api = adminClient(token, () => {
-        api.stop()
-        setSession(undefined)
-        setNotice('Session ended. Sign in again.')
-      })
-      setSession({api,expires})
-    } catch (error) {
-      setNotice(message(error))
-    } finally { setBusy(false) }
-  }
-
-  async function signOut() {
-    if (!session) return
-    session.api.stop()
-    setSession(undefined)
-    setBusy(true)
-    try {
-      await session.api.logout()
-      setNotice('Signed out.')
-    } catch {
-      setNotice('Local session cleared. Server logout could not be confirmed.')
-    } finally { setBusy(false) }
-  }
-
-  if (!session) return <main className="login">
+    window.addEventListener('hashchange',change)
+    return ()=>window.removeEventListener('hashchange',change)
+  },[section])
+  if(checking) return <main className="dashboard" role="status">Checking session…</main>
+  if (!api) return <main className="login">
     <div className="landscape"><a className="brand" href="/">OKHRENI</a></div>
     <form onSubmit={signIn}>
       <small><LockKeyhole size={16}/> Catalogue administration</small>
@@ -77,27 +48,33 @@ export default function Admin() {
       <nav><a href="/" target="_blank" rel="noopener">Storefront <ArrowUpRight/></a>
         <button className="quiet" onClick={signOut}><LogOut/>Sign out</button></nav>
     </header>
-    <main className="dashboard"><Dashboard api={session.api}/></main>
+    <nav className="sections" aria-label="Administration">
+      {['Catalogue','Inventory','Operations'].map(name=><button key={name}
+        aria-current={name===section?'page':undefined}
+        onClick={()=>{location.hash=name.toLowerCase()}}>{name}</button>)}
+    </nav>
+    <main className="dashboard">{notice && <p role="alert">{notice}</p>}<Dashboard key={section} section={section} api={api}/></main>
+    <footer><strong>OKHRENI</strong><span>Admin session expires after 10 minutes of inactivity.</span></footer>
   </>
 }
 
 type Selection = number | 'new' | null
 const initial = {page:0, q:'', category:'', status:''}
 
-function Dashboard({api}: {api: Client}) {
+function Dashboard({api,section}: {api: Client;section:string}) {
+  const back=()=>{location.hash="catalogue"}
   const categories = useResource(api.categories)
-  const [inventory,showInventory] = useState(false)
   const [selection, select] = useState<Selection>(null)
   const [filters,setFilters] = useState<Filters>(initial)
   const [notice,setNotice] = useState('')
   useEffect(() => { document.querySelector<HTMLElement>('h1')?.focus() }, [selection])
-  if (categories.status !== 'ready') return <Loading failed={categories.status==='error'} retry={categories.retry}/>
-  if (inventory) return <Inventory api={api} categories={categories.data} back={()=>showInventory(false)}/>
+  if (section==="Operations") return <Operations api={api} back={back}/>
+  if (categories.status !== 'ready') return <Loading failed={categories.status==='error'} missing={categories.missing} retry={categories.retry}/>
+  if (section==="Inventory") return <Inventory api={api} categories={categories.data} back={back}/>
   return selection === null ? <>
     <div className="split">
       <div><small>Admin dashboard</small><h1 tabIndex={-1}>Products</h1></div>
-      <div className="actions"><button className="outline" onClick={()=>showInventory(true)}>Inventory</button>
-        <button onClick={()=>select('new')}><Plus/>New product</button></div>
+      <div className="actions"><button onClick={()=>select('new')}><Plus/>New product</button></div>
     </div>
     {notice && <p role="status">{notice}</p>}
     <form className="filters" onSubmit={event=>{
@@ -129,8 +106,8 @@ function Dashboard({api}: {api: Client}) {
   }}/>
 }
 
-function Loading({failed,retry}:{failed:boolean;retry:()=>void}) {
-  return failed ? <p role="alert">Couldn’t load catalogue data. <button onClick={retry}>Try again</button></p>
+function Loading({failed,retry,missing}:{missing?:string;failed:boolean;retry:()=>void}) {
+  return failed ? <p role="alert">{missing||'Couldn’t load catalogue data. Check your connection and retry.'} <button onClick={retry}>Try again</button></p>
     : <p role="status">Loading catalogue…</p>
 }
 
@@ -139,7 +116,7 @@ function ProductList({api,filters,categories,open,page}: {
 }) {
   const load = useCallback((signal:AbortSignal)=>api.list(filters,signal),[api,filters])
   const rows = useResource(load)
-  if (rows.status!=='ready') return <Loading failed={rows.status==='error'} retry={rows.retry}/>
+  if (rows.status!=='ready') return <Loading failed={rows.status==='error'} missing={rows.missing} retry={rows.retry}/>
   return <section className="panel list">
     {rows.data.length === 0 ? <div className="empty"><PackageOpen/><h2>No products found</h2>
       <p>Clear the filters or create a new draft.</p></div> :
@@ -166,7 +143,7 @@ function ProductDetail({api,id,categories,back}:{
   const detail = useResource(load)
   if (detail.status!=='ready') return <>
     <button className="quiet" onClick={()=>back()}>Back to products</button>
-    <Loading failed={detail.status==='error'} retry={detail.retry}/>
+    <Loading failed={detail.status==='error'} missing={detail.missing} retry={detail.retry}/>
   </>
   return <Editor api={api} initial={detail.data} categories={categories} back={back}/>
 }

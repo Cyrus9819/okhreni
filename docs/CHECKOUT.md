@@ -8,16 +8,15 @@
    Only product IDs, quantities and a transfer UUID are saved. The storefront
    uses current public catalogue data for the estimated subtotal. No stock
    is reserved. Remove unavailable lines before continuing.
-2. **Proceed to checkout** opens sign-in or registration at `/account#checkout`.
-   Either authentication path merges saved items into the customer's cart.
+2. Choose **Checkout as a guest** (see below) or **Sign in to an existing account** at `/account#checkout`. The following steps describe account checkout.
+   Signing in or registering merges saved items into the customer's cart.
    The browser clears the matching cart only after a confirmed transfer.
    Retry an interrupted transfer without editing the guest cart. If storage
    is inaccessible, **Continue to account** leaves the browser cart untouched
    and skips automatic checkout. Review the account cart first. Skipped units
    require cart review. Otherwise the checkout link starts the reservation.
-   Signed-in Shop and Cart use the database directly. The session lives in
-   memory within `/account`. Reloading requires sign-in again and retains
-   the database cart. Changing that cart releases the current hold.
+   Signed-in Shop and Cart use the database directly. Reloading restores a valid
+   customer cookie without renewing it or starting a new reservation. Changing that cart releases the current hold.
 3. **Begin checkout** reserves the entire cart or returns an error. Check
    quantities, current NPR prices and the subtotal. Delivery charges require
    later confirmation. The subtotal excludes delivery and no payment is taken.
@@ -34,9 +33,39 @@ The illustrative catalogue is for local rehearsal. Submission still creates
 real database rows and deducts quantities. Use only isolated test data for
 verification. Do not accept live orders against provisional products.
 
+## Guest checkout and API
+
+Open Cart → Checkout as a guest. Provide full name, phone and a Nepal address
+including province, district, municipality, ward and locality. Instructions and
+email are optional. Review quantities, server unit prices, subtotal and delivery
+details. Coverage and the delivery fee still need manual confirmation.
+Only Cash on Delivery is available. No account is required or created.
+
+Save the private receipt code before confirming. After submission keep the
+order number for correspondence. Use **Cart → Find a guest order** with the
+private code to refresh status, request cancellation or return, confirm receipt or report non-receipt. Anyone holding this code can perform these actions. No email or SMS is sent. The code stays in page
+memory and must be copied before leaving. A lost code cannot be recovered by
+phone, name or order number. Never share it or put it into a URL.
+
+| Endpoint | Behaviour |
+| --- | --- |
+| POST /api/guest/review | Submit items (product_id, quantity), address in the saved-address input format, optional email and payment_method cod. Returns the validated review, expiry and a new private code. Rate limited by peer. |
+| POST /api/guest/confirm | Resubmit the same address, email and method with the private bearer code. Locks and rechecks the hold, products, prices, revisions and stock. Replaying a converted hold returns its existing receipt. |
+| DELETE /api/guest/review | Release an unconverted hold using its bearer code before editing. Abandoned holds expire automatically. |
+| GET /api/guest/receipt | Bearer code only. Returns order reference, fulfilment and payment state, total and delivery-pending flag. No address, phone, email or private notes. Includes version, request and dispute state. |
+| POST /api/guest/actions | Submit the current version and request, receive or dispute using the same bearer code. Include a reason for requests and disputes. The server derives the order from the code alone. |
+
+Each review is a separate hold. On an interrupted confirmation retry the
+same review or look up its receipt before starting another. A new review
+is a new purchase intent. The code contains 32 random bytes encoded as
+URL-safe text. Only its digest is persisted. Treat it as a bearer credential,
+use HTTPS and redact authorization headers and bodies. It has no automatic
+expiry after conversion. Plan a retention and recovery policy before launch.
+Guest lookup does not grant account actions or edit access.
+
 ## Customer API
 
-All operations require a current customer bearer session. The client sends
+All operations require a current customer session. The client sends
 no authoritative identity, price, total, delivery fee, stock or payment status.
 Access to another customer's reservation or address returns 404. Invalid body
 fields produce 422. Conflicting state or insufficient units produce 409.
@@ -52,14 +81,14 @@ fields produce 422. Conflicting state or insufficient units produce 409.
 | POST /api/cart/checkout | Atomically reserve or return the current unchanged hold. Repeated starts do not extend the timer. |
 | POST /api/cart/checkout/extend | JSON reservation_id and expected_expires. A stale deadline, expired reservation or request outside the final minute returns 409. |
 | DELETE /api/cart/checkout?reservation_id=… | Release only the indicated current reservation and retain the cart. |
-| POST /api/orders | JSON reservation_id and address_id. The browser also sends reviewed_address (address fields without id and is_default) for comparison only. Returns 201 and the order, including on replay. |
+| POST /api/orders | JSON reservation_id, address_id and payment_method (cod, the default for older callers). The browser also sends reviewed_address (address fields without id and is_default) for comparison only. Returns 201 and the order, including on replay. |
 | GET /api/orders/mine | Existing owner-only history with delivery_pending. |
 
 **Breaking change for direct API callers.** The previous POST /api/orders
 body containing order lines, payment method and free-form delivery details is
 rejected. It could bypass a hold and apply an unapproved delivery fee. The
 existing order route, service, tables and ledger handle the new contract.
-Only authenticated customers can submit orders. No payment option is available.
+The account order endpoint requires authentication. Guests use the separate confirmation endpoint. Cash on Delivery is the only supported method. eSewa and Khalti are disabled and rejected by the API.
 
 Merge preserves existing lines and combines repeated IDs up to available stock
 and 30 units per product. Hidden or missing items contribute to the skipped
@@ -113,12 +142,11 @@ reservation converted and clears the cart in that transaction. On rollback
 none of these changes persist. A retry after commit returns the existing
 owner's order without touching a subsequent cart.
 
-The initial order status is pending_confirmation, payment method undecided
+The initial order status is placed, payment method cod
 and payment status unpaid. While delivery_pending is true, total_npr is
 provisional and equals subtotal_npr. The non-null delivery_fee_npr stores
 zero as a placeholder for an unknown charge. This does not promise free
-delivery. Operational handling of outstanding orders, charge rejection,
-cancellation, payment and dispatch remains outside this implementation.
+delivery. Follow [operations](OPERATIONS.md) to confirm charges, handle customer requests, dispatch and record cash.
 
 ## Migration and verification
 
@@ -129,6 +157,7 @@ primary key and product lookup index) and orders.delivery_pending (false
 for historical rows). It makes no product, stock, address or user updates.
 Revision `0007_cart_merge` adds the forward-only cart_merges receipt table
 with a unique merge ID, customer foreign key and skipped unit count.
+Revision `0008_operations` adds the order ledger and operational state. Revision 0009 adds guest orders. Revision 0010 permits guest ledger entries. Follow the [upgrade procedure](OPERATIONS.md#database-and-docker).
 Upgrade only after a verified backup and coordinated worker shutdown as in
 the [recovery checklist](CATALOGUE.md#recovery-checklist). Older API workers
 must not remain online because they could bypass holds. Verify the target and

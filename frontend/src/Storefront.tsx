@@ -1,3 +1,4 @@
+import GuestCheckout from './GuestCheckout'
 import { Add, GuestCart } from './GuestCart'
 import './storefront.css'
 import { useCallback, useEffect, useState } from 'react'
@@ -132,7 +133,7 @@ export default function Storefront() {
     window.addEventListener('hashchange',update)
     return ()=>window.removeEventListener('hashchange',update)
   },[])
-  const cart=hash==='#cart'
+  const cart=['#cart','#guest','#receipt'].includes(hash)
   const current = route(cart?'#shop':hash)
   const detail = !!current.id || !current.valid
   const { target: destination, group } = current
@@ -147,7 +148,7 @@ export default function Storefront() {
       document.getElementById('shop')?.focus()
     }}>Skip to equipment</a>
     <Header target={destination} products={products.status==='ready'?products.data:[]} state={products.status}/>
-    <main>{cart?<section id="shop" className="wrap" tabIndex={-1}><GuestCart/></section>:<>
+    <main>{cart?<section id="shop" className="wrap" tabIndex={-1}>{hash==='#cart'?<GuestCart/>:<GuestCheckout key={hash} lookup={hash==='#receipt'}/>}</section>:<>
       {!detail && <Hero/>}
       {!detail && <Categories group={group}/>}
       <Catalogue current={current} products={products}/>

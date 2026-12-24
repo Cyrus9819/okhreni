@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import admin_user, customer_user
@@ -41,21 +41,3 @@ def my_orders(
 @router.get("", response_model=list[OrderOut])
 def all_orders(_: User = Depends(admin_user), db: Session = Depends(get_db)):
     return db.query(Order).order_by(Order.created_at.desc()).all()
-
-
-@router.patch("/{order_id}/status")
-def update_status(
-    order_id: int,
-    status: str,
-    _: User = Depends(admin_user),
-    db: Session = Depends(get_db),
-):
-    allowed = {"confirmed", "processing", "shipped", "delivered", "cancelled"}
-    if status not in allowed:
-        raise HTTPException(400, "Invalid order status")
-    order = db.get(Order, order_id)
-    if not order:
-        raise HTTPException(404, "Order not found")
-    order.status = status
-    db.commit()
-    return {"message": "Order status updated", "status": status}

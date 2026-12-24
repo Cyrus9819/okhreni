@@ -131,6 +131,7 @@ MIGRATED_TABLES = {
     "held_items",
     "cart_items",
     "cart_merges",
+    "order_events",
 }
 
 

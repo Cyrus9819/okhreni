@@ -55,7 +55,7 @@ export default function Inventory({api,categories,back}:Props) {
         {Object.entries(states).map(([key,value])=><option key={key} value={key}>{value}</option>)}</select></label>
       <button>Apply filters</button>
     </form>
-    {rows.status!=='ready'?<Loading failed={rows.status==='error'} retry={rows.retry}/>:
+    {rows.status!=='ready'?<Loading failed={rows.status==='error'} missing={rows.missing} retry={rows.retry}/>:
       <section className="panel">
         {!rows.data.length && <p className="empty">No products found.</p>}
         <ul>{rows.data.slice(0,pageSize).map(item=><li key={item.id}>
@@ -72,8 +72,8 @@ export default function Inventory({api,categories,back}:Props) {
   </>
 }
 
-function Loading({failed,retry}:{failed:boolean;retry:()=>void}) {
-  return failed?<p role="alert">Unable to load inventory. <button onClick={retry}>Retry</button></p>:<p role="status">Loading…</p>
+function Loading({failed,retry,missing}:{missing?:string;failed:boolean;retry:()=>void}) {
+  return failed?<p role="alert">{missing||'Unable to load inventory. Check your connection and retry.'} <button onClick={retry}>Retry</button></p>:<p role="status">Loading…</p>
 }
 
 function Pager({page,next,turn}:{page:number;next:boolean;turn:(n:number)=>void}) {
@@ -151,7 +151,7 @@ function History({api,product}:{api:Client;product?:Balance}) {
       <label>Date<select value={sort} onChange={e=>{setSort(e.target.value);turn(0);rows.retry()}}>
         <option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
     </div>
-    {rows.status!=='ready'?<Loading failed={rows.status==='error'} retry={rows.retry}/>:<>
+    {rows.status!=='ready'?<Loading failed={rows.status==='error'} missing={rows.missing} retry={rows.retry}/>:<>
       {!rows.data.length && <p>No movements found.</p>}
       {rows.data.slice(0,pageSize).map(m=><article key={m.id} className="panel">
         <strong>Product #{m.product_id} · {kinds[m.kind]} · {m.before_qty} → {m.after_qty} ({m.delta>0?'+':''}{m.delta})</strong>

@@ -8,17 +8,21 @@ test('catalogue administration in Chrome',{skip:!process.env.CHROME_BIN,timeout:
     window.confirm = () => true
     window.calls = []
     window.mode = 'customer'
-    const token = 'test.'+btoa(JSON.stringify({exp:Date.now()/1000+300}))+'.test'
+    let signed=false
     let product
     window.fetch = async (url,options) => {
       const parsed=new URL(url,location.origin)
       const path=parsed.pathname.split('/api/').pop()
       const reply=(data,status=200)=>Response.json(data,{status})
       const {method,body,headers} = options
-      if(path==='auth/login') return reply({access_token:token,user:{role:mode}})
-      if(new Headers(headers).get('Authorization')!=='Bearer '+token || mode==='revoked')
-        return reply({},401)
-      if(path==='auth/logout') return new Response(null,{status:204})
+      if(options.credentials!=='include'||new Headers(headers).get('X-Admin-Session')!=='1') return reply({},403)
+      if(path==='auth/login'){
+        signed=mode==='admin'
+        return signed?reply({remaining:600}):reply({detail:'Administrator access required'},401)
+      }
+      if(!signed || mode==='revoked') return reply({},401)
+      if(path==='auth/admin-session') return reply({remaining:600})
+      if(path==='auth/logout') { signed=false; return new Response(null,{status:204}) }
       if(path==='categories') return reply([{id:73,slug:'parallettes',name:'Parallettes'},{id:81,slug:'accessories',name:'Accessories'}])
       if(path==='admin/media') {
         if(!(body instanceof File) || mode==='bad') return reply({detail:'Invalid image'},422)

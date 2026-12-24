@@ -97,7 +97,7 @@ The exact schema must be reviewed before implementation. Avoid adding tables wit
 ### orders
 - id
 - public_order_number (unique, non-sequential/randomised where appropriate)
-- user_id (required for private pilot orders)
+- user_id (required for account orders, null for guest orders with a guest identity)
 - customer_name
 - customer_phone
 - delivery_address_snapshot (or structured snapshot fields)
@@ -109,7 +109,7 @@ The exact schema must be reviewed before implementation. Avoid adding tables wit
 - order_status
 - payment_status
 - created_at
-- cancellation_deadline
+- request_status and decision (no cancellation deadline)
 - dispatch_eligible_at
 - shipped_at (nullable)
 - delivered_at (nullable)

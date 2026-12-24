@@ -110,11 +110,11 @@ def editable(db, product_id):
 def adjust(db: Session, product_id: int, data: Adjustment, actor_id: int):
     try:
         item = editable(db, product_id)
+        if data.expected_stock is not None and data.expected_stock != item.stock:
+            raise HTTPException(409, "Stock changed. Refresh and review again.")
         if data.kind == "set":
             if data.expected_stock is None:
                 raise HTTPException(422, "Provide the stock reviewed before correction")
-            if data.expected_stock != item.stock:
-                raise HTTPException(409, "Stock changed. Refresh and review again.")
             delta = data.quantity - item.stock
         else:
             delta = data.quantity if data.kind == "increase" else -data.quantity

@@ -10,7 +10,7 @@ Review the following operations against [R2–R11](REQUIREMENTS.md) before freez
 - Recorded early-dispatch approval and actual dispatch. Apply identical guards to generic status changes.
 - Authorised customer, payment, role and audit access. Reject unavailable payment methods before order mutation.
 
-The original candidate account endpoints now support a required password account capability. Require authenticated registered customers for private pilot checkout. Review the current unversioned API against the versioned target.
+The following is the original proposed inventory. For current /api endpoints use [checkout](../docs/CHECKOUT.md) and [operations](../docs/OPERATIONS.md). Accounts require passwords. Guest orders use scoped bearer access.
 
 ## 1. Conventions
 
@@ -41,7 +41,7 @@ The original candidate account endpoints now support a required password account
 | POST | `/payments/{payment_id}/initiate` | Initiate an approved payment flow |
 | GET | `/payments/{payment_id}` | Retrieve safe payment status for the authorised order owner |
 
-Outside the pilot, any future guest order lookup must use an unguessable reference plus a separate verification mechanism (for example, OTP or a secure signed link). Do not make order details public by sequential ID.
+Guest actions and lookup use the private receipt capability, never the public reference or a sequential ID.
 
 ## 4. Authentication
 

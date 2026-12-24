@@ -4,7 +4,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import accounts, admin, auth, cart, catalog, inventory, media, orders
+from app.api import (
+    accounts,
+    admin,
+    auth,
+    cart,
+    catalog,
+    inventory,
+    guest,
+    media,
+    operations,
+    orders,
+)
 from app.core.config import settings
 
 app = FastAPI(
@@ -15,16 +26,23 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-Admin-Session",
+        "X-Customer-Session",
+    ],
 )
 app.include_router(accounts.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
 app.include_router(media.router)
+app.include_router(guest.router, prefix="/api")
 app.include_router(cart.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(catalog.router, prefix="/api")
+app.include_router(operations.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 
@@ -38,7 +56,14 @@ def health():
 async def private_responses(request, call_next):
     response = await call_next(request)
     if request.url.path.startswith(
-        ("/api/cart", "/api/auth/", "/api/customer", "/api/orders", "/api/admin/")
+        (
+            "/api/guest",
+            "/api/cart",
+            "/api/auth/",
+            "/api/customer",
+            "/api/orders",
+            "/api/admin/",
+        )
     ):
         response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -49,6 +74,7 @@ async def private_responses(request, call_next):
 async def safe_validation(request, exc):
     if request.url.path.startswith(
         (
+            "/api/guest",
             "/api/cart",
             "/api/auth/",
             "/api/customer",

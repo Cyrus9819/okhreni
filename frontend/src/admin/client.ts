@@ -1,7 +1,7 @@
 import type { Product } from '../types'
 import { categories } from '../catalog'
 
-import { authenticated, Conflict, expiry, request } from '../session'
+import { authenticated, Conflict, request } from '../session'
 export { Conflict, message } from '../session'
 import type { Balance, Movement } from './Inventory'
 const products = '/admin/products'
@@ -15,25 +15,30 @@ export type Fields = Pick<Product, 'name' | 'slug' | 'description' | 'category_i
 export type Action = 'publish' | 'unpublish' | 'archive'
 export type Filters = { q: string; category: string; status: string; page: number }
 
-export async function login(email: string, password: string) {
-  const { access_token, user } = await request<{access_token: string; user: {role: string}}>('/auth/login?audience=admin', {
-    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({email,password}),
+const browser = {credentials:'include', headers:{'X-Admin-Session':'1'}} as const
+type Lifetime = {remaining:number}
+
+export function login(email:string,password:string) {
+  return request<Lifetime>('/auth/login?audience=admin', {
+    ...browser, method:'POST', headers:{...browser.headers,'Content-Type':'application/json'},
+    body:JSON.stringify({email,password}),
   })
-  if (user.role !== 'admin') throw Error('Administrator access required.')
-  const expires = expiry(access_token)
-  return { token: access_token, expires }
 }
 
-export function adminClient(token: string, expire: () => void) {
-  const {send,stop} = authenticated(token,expire)
-  const revision = (item: Item) => '?expected_revision=' + item.revision
+export function checkSession(active:boolean, expire:()=>void) {
+  return request<Lifetime>('/auth/admin-session',{...browser,method:active?'POST':'GET'},expire)
+}
+
+export function adminClient(expire:()=>void) {
+  const {send,stop} = authenticated('admin',expire)
+  const revision = (item: Item) => "?expected_revision=" + item.revision
   return {
-    stop,
+    stop, send,
     balances: (params:string,signal:AbortSignal)=>send<Balance[]>('/admin/inventory?'+params,'GET',undefined,signal),
     history: (params:string,signal:AbortSignal)=>send<Movement[]>('/admin/inventory/movements?'+params,'GET',undefined,signal),
     adjust: (id:number,data:object)=>send<Movement>('/admin/inventory/'+id+'/adjustments','POST',data),
     threshold: (id:number,low_stock_threshold:number)=>send('/admin/inventory/'+id+'/threshold','PUT',{low_stock_threshold}),
-    logout: () => request<void>('/auth/logout', {method:'POST', headers:{Authorization:'Bearer '+token}}),
+    logout: () => request<void>('/auth/logout', {...browser, method:'POST'}),
     categories: async (signal: AbortSignal) => categories(await send('/categories', 'GET', undefined, signal)),
     list(filters: Filters, signal: AbortSignal) {
       const params = new URLSearchParams({offset:String(filters.page * pageSize), limit:String(pageSize+1)})

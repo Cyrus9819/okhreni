@@ -91,7 +91,7 @@ export function Editor({api,initial,categories,back}:Props) {
     }}><ArrowLeft/>Products</button>
     <div className="split"><h1 tabIndex={-1}>{archived?'Archived product':item?'Edit product':'New product'}</h1>
       <Status item={item}/></div>
-    <form onSubmit={e=>{e.preventDefault(); if (!busy && !archived && !conflict && dirty) void run('Saving…',save)}}>
+    <form data-unsaved={dirty} onSubmit={e=>{e.preventDefault(); if (!busy && !archived && !conflict && dirty) void run('Saving…',save)}}>
       <div className="editor">
         <fieldset className="panel" disabled={archived || !!busy}>
           <h2>Product details</h2>

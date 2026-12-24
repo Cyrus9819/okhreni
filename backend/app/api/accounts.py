@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Request, Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import customer_user
+from app.api.deps import customer_user, CUSTOMER_COOKIE
+from app.core.config import settings
 from app.db.session import get_db
 from app.models import User
 from app.schemas.auth import AddressIn, AddressOut, ChangePassword, Profile, UserOut
@@ -27,18 +28,37 @@ def update_profile(user: Customer, db: Database, data: Profile):
     return user
 
 
+def forget(request: Request, response: Response):
+    if not request.headers.get("authorization"):
+        response.delete_cookie(
+            CUSTOMER_COOKIE,
+            path="/api",
+            httponly=True,
+            secure=settings.app_env == "production",
+            samesite="strict",
+        )
+
+
 @router.post("/password", status_code=204)
-def password(user: Customer, db: Database, data: ChangePassword, request: Request):
+def password(
+    user: Customer,
+    db: Database,
+    data: ChangePassword,
+    request: Request,
+    response: Response,
+):
     accounts.change_password(
         db, user, data, request.client.host if request.client else "unknown"
     )
+    forget(request, response)
 
 
 @router.post("/logout", status_code=204)
-def logout(user: Customer, db: Database):
+def logout(user: Customer, db: Database, request: Request, response: Response):
     cart.logout(db, user.id)
     user.session_version += 1
     db.commit()
+    forget(request, response)
 
 
 @router.get("/addresses", response_model=list[AddressOut])

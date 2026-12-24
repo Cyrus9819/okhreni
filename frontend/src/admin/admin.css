@@ -100,3 +100,50 @@ form>p,.issues { display:block; margin-top:14px }
 .stock-out { background:#fbeaec; color:var(--wine) }
 .history { display:grid; gap:16px; margin-top:32px }
 .history .panel { padding:18px }
+
+/* A shared frame keeps short lists and long editors aligned. */
+#root { min-height:100svh; display:flex; flex-direction:column }
+.dashboard { flex:1; margin-block:clamp(24px,3vw,40px) 48px }
+.sections,footer { padding-inline:max(5vw,(100vw - 1150px)/2); background:var(--paper) }
+.sections { justify-content:start; border-bottom:1px solid var(--line); gap:clamp(4px,2vw,28px) }
+.sections button { padding:15px 6px; background:transparent; color:#674e43; border:0; border-bottom:3px solid transparent; border-radius:0 }
+.sections button[aria-current],.sections button:hover:not(:disabled) { color:var(--wine); border-color:var(--wine); filter:none }
+footer { border-top:1px solid var(--line); padding-block:22px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; color:#69554b; font-size:.84rem }
+footer strong { font-family:Georgia,serif; letter-spacing:.12em; color:var(--wine) }
+button,.upload,input,select { min-height:44px }
+button:disabled { cursor:not-allowed; opacity:.65 }
+button.outline:hover:not(:disabled),.upload:hover { background:#f7e9df; filter:none }
+.filters,.find { padding:clamp(14px,2vw,22px); background:var(--paper); border:1px solid var(--line); border-radius:12px }
+.ops .actions { justify-content:start; gap:8px }
+.ops .actions button[aria-pressed=false] { border-color:#c5afa1; background:var(--paper) }
+.ops .actions button[aria-pressed=false]:hover { background:#f7e9df }
+.ops .record { width:100%; border-left:4px solid var(--gold) }
+.ops .record:hover:not(:disabled) { background:#f7eee2; filter:none }
+.metrics article { display:flex; flex-direction:column; align-items:start; justify-content:space-between; color:#634e44; font-weight:600 }
+.metrics strong { margin:10px 0 0 }
+.ops .empty,.empty { border-radius:10px; color:#634e44; background:var(--paper) }
+.pager { background:#f8f1e7; border-radius:0 0 12px 12px }
+.dashboard :focus-visible,.login :focus-visible { outline-color:var(--wine) }
+@media(max-width:680px) {
+  .sections { justify-content:space-between }
+  .sections button { padding:12px 2px; font-size:.84rem }
+  .ops .actions { display:grid; grid-template-columns:1fr 1fr }
+  .ops .actions button { padding:9px 4px; font-size:.85rem }
+  .metrics { grid-template-columns:1fr 1fr; gap:10px }
+  .metrics article { padding:14px; font-size:.86rem }
+  .metrics strong { font-size:2rem }
+  .pager { flex-wrap:wrap }
+  .filters,.find { grid-template-columns:1fr }
+}
+
+.metric-group h2 { font:600 1.04rem system-ui; letter-spacing:0; margin:8px 0 12px }
+.metric-group .metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,166px),1fr)); gap:12px }
+@media(max-width:1100px) {
+  .metric-group .metrics { grid-template-columns:repeat(3,1fr) }
+  .metric-group .metrics:has(article:nth-child(4):last-child) { grid-template-columns:repeat(2,1fr) }
+}
+@media(max-width:800px) {
+  .filters>button { grid-column:1/-1 }
+  .metric-group .metrics { grid-template-columns:repeat(2,1fr) }
+  .metrics article:last-child:nth-child(odd) { grid-column:1/-1 }
+}

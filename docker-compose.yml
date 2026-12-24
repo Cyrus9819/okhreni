@@ -20,21 +20,23 @@ services:
     volumes:
       - ./backend/.okhreni-media:/app/.okhreni-media
     ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     depends_on:
       db:
         condition: service_healthy
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "python -m app.check_schema && uvicorn --no-proxy-headers --no-access-log app.main:app --host 0.0.0.0 --port 8000"
   frontend:
     build: ./frontend
     environment:
       MEDIA_PROXY_TARGET: http://backend:8000
       VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api}
-    # Serve the checkout's Vite entry and assets even when reusing an older image.
-    volumes:
-      - ./frontend/src:/app/src:ro
-      - ./frontend/index.html:/app/index.html:ro
-      - ./frontend/vite.config.ts:/app/vite.config.ts:ro
     ports: ["5173:5173"]
-    depends_on: [backend]
+    depends_on:
+      backend:
+        condition: service_healthy
 volumes:
   postgres_data:
