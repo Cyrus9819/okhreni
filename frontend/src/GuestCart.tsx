@@ -62,7 +62,7 @@ export function GuestCart(){
   const products=useResource(load)
   const [error,fail]=useState('')
   if(!items) return <p role="alert">Cart storage unavailable. Enable browser storage and reload.</p>
-  if(!items.length) return <><h1>Your cart is empty</h1><a className="cta" href="#shop">Continue shopping</a></>
+  if(!items.length) return <><h1>Your cart is empty</h1><a className="text-link" href="#receipt">Find a guest order</a><a className="cta" href="#shop">Continue shopping</a></>
   if(products.status!=='ready') return products.status==='loading'?<p>Checking availability…</p>:
     <button className="cta" onClick={products.retry}>Retry loading cart</button>
   const current=new Map(products.data.filter(p=>p.is_active).map(p=>[p.id,p]))
@@ -97,7 +97,10 @@ export function GuestCart(){
     {error && <p role="alert">{error}</p>}
     <h2>Subtotal · {price(total)}</h2>
     {invalid?<p role="alert">Remove unavailable items or reduce quantities before checkout.</p>:
-      <a className="cta" href="/account#checkout">Proceed to checkout</a>}
+      <><h2>Proceed to checkout</h2>
+      <a className="cta" href="#guest">Checkout as a guest</a>{' '}
+      <a className="cta" href="/account#checkout">Sign in to an existing account</a></>}
+    <a className="text-link" href="#receipt">Find a guest order</a>
     <a className="text-link" href="#shop">Continue shopping</a>
   </div>
 }

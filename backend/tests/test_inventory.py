@@ -85,6 +85,7 @@ def test_stock(client, db):
     assert adjust(kind="set", expected_stock=9).status_code == 409
     assert client.get(HISTORY, headers=h).json() == []
     assert adjust().json()["after_qty"] == 12
+    assert adjust(expected_stock=10).status_code == 409
     assert adjust(kind="decrease", quantity=4).json()["after_qty"] == 8
     assert (
         client.put(LIMIT, headers=h, json={"low_stock_threshold": 8}).status_code == 200

@@ -4,7 +4,8 @@ A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + Ty
 
 ## What is included
 - [Customer accounts and inventory](docs/ACCOUNTS_INVENTORY.md) at `/account` and `/admin` → Inventory.
-- [Guest cart and customer checkout](docs/CHECKOUT.md). Sign in or register at checkout. Existing installations require revision `0007_cart_merge`.
+- [Guest cart and customer checkout](docs/CHECKOUT.md). Choose guest checkout or sign in. Existing installations require revision `0010_guest_events`.
+- [Order operations and COD](docs/OPERATIONS.md) in **Admin → Operations**.
 - Responsive storefront with category/search filtering and product detail.
 - [Catalogue dashboard](docs/CATALOGUE.md#using-the-dashboard) at `/admin` with drafts, primary photo uploads and publication controls.
 - FastAPI endpoints for products, categories, registration/login, orders and admin operations.
@@ -18,9 +19,13 @@ A Nepal-focused e-commerce starter for calisthenics equipment. Stack: React + Ty
 ## Run locally (Docker)
 1. Install Docker Desktop.
 2. Copy `.env.example` to `.env`. Replace all placeholders, including a unique random `SECRET_KEY` (generate 32 random bytes and encode as 64 hex characters).
-3. Run:
+3. For a new empty database only, verify the target and follow the sequence below.
+   Existing installations must first follow [the recovery and upgrade procedure](docs/OPERATIONS.md#database-and-docker).
    ```bash
-   docker compose up --build
+   docker compose up -d db
+   docker compose build backend frontend
+   docker compose run --rm --no-deps backend alembic upgrade head
+   docker compose up -d backend frontend
    ```
 4. Open the storefront at http://localhost:5173 or the dashboard at http://localhost:5173/admin after provisioning. For local photo testing set `APP_ENV=development` and `MEDIA_STORAGE=local`. Compose mounts backend/.okhreni-media for default local storage. Back up container-only photos before recreating older installations. To refresh only Vite without starting the backend or migrations, run `docker compose up -d --no-deps --build frontend`.
 5. API docs: http://localhost:8000/docs
@@ -42,12 +47,12 @@ pip install -r requirements.txt
 alembic upgrade head
 python -m app.seed_categories
 python -m app.provision_admin
-uvicorn app.main:app --reload --no-proxy-headers
+uvicorn app.main:app --reload --no-proxy-headers --no-access-log
 ```
 Frontend:
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 Set `VITE_API_URL=http://localhost:8000/api` in `frontend/.env`. See [photo storage](docs/CATALOGUE.md#product-photographs) before uploading anything.
@@ -63,11 +68,11 @@ This is a locally runnable MVP, not a production launch. Before public launch:
 - Deploy to a secured production environment. No AWS deployment is included.
 
 ## Payment safety
-Checkout records unpaid orders pending confirmation. Delivery charges are pending and the displayed subtotal excludes them. No payment method is selected. The payment module deliberately refuses to claim a payment is verified. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
+Checkout records unpaid orders pending confirmation. Delivery charges are pending and the displayed subtotal excludes them. Cash on Delivery is selected. Only an authorised administrator can verify a matching courier report. eSewa and Khalti are disabled. A future provider callback must verify the transaction server-to-server, validate amount/currency/order reference, and update the order atomically with an idempotency key.
 
 ## Roles
 - `customer`: manage profile and addresses, shop, reserve at checkout, submit an unpaid order and view own orders.
-- `admin`: manage products and inventory, access the existing backend order controls.
+- `admin`: manage products and inventory, manage orders, delivery, requests, verified COD collections and manual refunds.
 
 ## Project structure
 ```text

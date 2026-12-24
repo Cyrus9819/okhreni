@@ -1,6 +1,7 @@
+import { MissingEndpoint } from './session'
 import { useEffect, useState } from 'react'
 
-type State<T> = { status: 'loading' | 'error' } | { status: 'ready', data: T }
+type State<T> = { missing?:string } & ({ status: 'loading' | 'error' } | { status: 'ready', data: T })
 
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [state,setState] = useState<State<T>>({status:'loading'})
@@ -11,8 +12,8 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
     let active = true
     load(controller.signal).then(data=>{
       if (active) setState({status:'ready',data})
-    }).catch(()=>{
-      if (active) setState({status:'error'})
+    }).catch(error=>{
+      if (active) setState({status:'error',missing:error instanceof MissingEndpoint?error.message:undefined})
     }).finally(()=>clearTimeout(timer))
     return ()=>{
       active = false

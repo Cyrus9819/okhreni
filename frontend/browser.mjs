@@ -23,11 +23,11 @@ export async function browser(t) {
   t.after(()=>child.kill())
   let buffer='', seq=0, sessionId
   const pending = new Map()
-  function send(method,params={}) {
+  function send(method,params={},target=sessionId) {
     const id=++seq
     return new Promise((resolve,reject)=>{
       pending.set(id,{resolve,reject})
-      child.stdio[3].write(JSON.stringify({method,params,id,sessionId})+'\0')
+      child.stdio[3].write(JSON.stringify({method,params,id,sessionId:target})+'\0')
     })
   }
   child.stdio[4].setEncoding('utf8').on('data',chunk=>{
@@ -52,7 +52,7 @@ export async function browser(t) {
       if(await evaluate('document.body?.innerText.includes('+JSON.stringify(value)+')')) return
       await delay(50)
     }
-    assert.fail(value+' missing in '+await evaluate('document.body.innerText'))
+    assert.fail(value+' missing from browser page')
   }
   return {send,evaluate,waitFor,origin:'http://127.0.0.1:'+server.address().port}
 }

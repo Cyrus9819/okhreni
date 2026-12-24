@@ -10,7 +10,7 @@ The legacy `App.tsx` and its stylesheet are retained as inactive source. Legacy 
 
 [Task 06 operations and API](ACCOUNTS_INVENTORY.md) covers revision 0005,
 session boundaries, stock transactions and browser testing. The new account
-entry and catalogue dashboard share a memory-only HTTP client. The server
+entry and catalogue dashboard share HTTP helpers with separate credentials. The server
 uses the original users, auth routes, login buckets and order ownership.
 Customer writes serialize on the authenticated owner. Inventory writes
 serialize on product rows and record a movement in the same transaction.
@@ -20,7 +20,7 @@ Catalogue revisions remain independent of stock.
 
 See [Catalogue API and operator guide](CATALOGUE.md) for migrations 0002 through 0004,
 admin provisioning, login throttling, session revocation and product state changes.
-The separate React entry at `/admin` keeps its bearer token in memory. It uses the
+The separate React entry at `/admin` uses a renewable HttpOnly cookie. It uses the
 existing FastAPI routes and catalogue services. The upload endpoint returns a
 same-origin path for the existing product image field. Assigning or clearing
 that field uses the same revision and audit transaction as other edits.
@@ -39,11 +39,25 @@ A checkout holds units until expiry, release or conversion. Confirmation
 commits the order, its snapshot items, the source reservation, inventory
 movements and cart cleanup together.
 
-The approved [requirements](../project-docs/REQUIREMENTS.md) also describe
-later work. No delivery confirmation workflow, cancellation release, payment,
-dispatch hold or exception processing is added here. The legacy administrative
-order status endpoint does not enforce dispatch policy. Do not expose it to
-operational use until that work is complete.
+## Guest checkout
+
+Revision 0009 permits either a user foreign key or a guest identity on an
+order and either a user or a private capability digest on a reservation.
+Revision 0010 permits guest-attributed events without a user ID. Guest checkout uses the same product locks, held lines, expiry predicate,
+server totals and transaction for stock movements and order creation.
+The reservation lock serializes guest confirmation and release. A separate
+HMAC binds the reviewed delivery fields to the hold. Anonymous holds have no
+account cart, login grace or automatic extension. No guest profile or saved
+address is created. See [guest API](CHECKOUT.md#guest-checkout-and-api).
+
+## Order operations
+
+[Operations](OPERATIONS.md) covers revision 0008, the dispatch gate, cancellation,
+returns, COD and manual refunds. The server locks the actor and grant for admin
+writes, then the order. A stock reversal locks affected products in ascending
+ID order. An order revision and the associated event commit together. The
+previous arbitrary status update endpoint was removed. There is one order
+throughout fulfilment. History and live orders are queries over that row.
 
 ## Trust boundaries
 - Browser input is untrusted.

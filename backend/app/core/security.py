@@ -1,3 +1,4 @@
+from time import time
 from datetime import datetime, timedelta, timezone
 from secrets import token_urlsafe
 
@@ -8,6 +9,7 @@ from app.core.config import settings
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 ALGORITHM = "HS256"
+ADMIN_IDLE_SECONDS = 10 * 60
 
 
 def hash_password(password: str) -> str:
@@ -23,10 +25,12 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def create_access_token(subject: str, *, admin: bool = False, version: int = 0) -> str:
-    minutes = (
-        settings.admin_token_minutes if admin else settings.access_token_expire_minutes
+    exp = (
+        time() + ADMIN_IDLE_SECONDS
+        if admin
+        else datetime.now(timezone.utc)
+        + timedelta(minutes=settings.access_token_expire_minutes)
     )
-    exp = datetime.now(timezone.utc) + timedelta(minutes=minutes)
     return jwt.encode(
         {
             "sub": subject,
@@ -53,6 +57,8 @@ def decode_session(token: str) -> tuple[str, bool, int] | None:
             algorithms=[ALGORITHM],
             options={"require_exp": True, "require_sub": True},
         )
+        if claims["exp"] <= time():
+            return None
         subject = claims["sub"]
         admin = claims.get("admin_session", False)
         if type(admin) is not bool:

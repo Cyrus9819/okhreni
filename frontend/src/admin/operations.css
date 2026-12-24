@@ -1,0 +1,10 @@
+.ops { display:grid; gap:20px; overflow-wrap:anywhere }
+.ops>.quiet { justify-self:start }
+.ops .actions,.ops .split { margin:0 }
+.ops .panel,.ops .editor .panel { display:grid; gap:14px; padding:clamp(16px,3vw,28px); margin:0 }
+.ops fieldset { border:0; margin:0; padding:0 }
+.metrics,.find { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr)); gap:16px; align-items:end }
+.metrics article { background:var(--paper); border:1px solid var(--line); border-top:3px solid var(--gold); padding:20px; border-radius:8px; height:100% }
+.metrics strong { display:block; font:2.4rem Georgia,serif; color:var(--wine); margin-bottom:8px }
+.record { background:var(--paper); border-color:var(--line); color:var(--ink); display:grid; text-align:left; padding:18px; grid-template-columns:2fr 1.5fr 1fr 1fr; gap:12px }
+@media(max-width:720px){ .record { grid-template-columns:1fr } .ops .actions { gap:8px } }

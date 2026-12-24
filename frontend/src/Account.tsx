@@ -1,7 +1,8 @@
+import OrderActions from './OrderActions'
 import { importGuest } from './guest'
 import Shopping from './Shopping'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { authenticated, expiry, message, request } from './session'
+import { authenticated, message, request } from './session'
 import type { Order, User } from './types'
 import { useResource } from './useResource'
 import './admin/admin.css'
@@ -16,6 +17,7 @@ export type Saved = {
 }
 const addresses='/customer/addresses'
 const profile='/customer/profile'
+const browser={credentials:'include',headers:{'X-Customer-Session':'1'}} as const
 
 function NewPassword() {
   return <>
@@ -40,14 +42,14 @@ export default function Account() {
   const [notice,tell]=useState('')
   const [pending,setPending]=useState(false)
   const checkout=location.hash==='#checkout'
-  async function connect(session:Session) {
+  async function connect(session:Session, restored=false) {
     lock(true)
     tell('')
     try {
       const skipped=await importGuest(session)
       setPending(false)
       if(skipped) tell(skipped+' units could not be added because availability or quantity limits changed. Review your cart.')
-      else if(checkout) {
+      else if(checkout && !restored) {
         try {await session.send('/cart/checkout','POST')}
         catch(err){tell(message(err))}
       }
@@ -63,13 +65,35 @@ export default function Account() {
     toggle(false)
     tell(text)
   }
+  const [checking,check]=useState(true)
+  function restore(remaining:number) {
+    if(!(remaining>0)) throw Error('Session ended. Sign in again.')
+    const session:Session={
+      ...authenticated('customer',()=>clear(session,'Session ended. Sign in again.')),
+      expires:Date.now()+remaining*1000,
+      logout:()=>request<void>('/customer/logout',{...browser,method:'POST'}),
+    }
+    start(session)
+    return session
+  }
   useEffect(()=>{
     document.title='My account · OKHRENI'
+    let active=true
+    let denied=false
+    request<{remaining:number}>('/auth/customer-session',browser,()=>{denied=true})
+      .then(({remaining})=>{
+        if(active) void connect(restore(remaining),true)
+      })
+      .catch(()=>{if(active&&!denied) tell('Cannot verify session. Reload to retry.')})
+      .finally(()=>{if(active) check(false)})
+    const resume=(e:PageTransitionEvent)=>{if(e.persisted) location.reload()}
+    window.addEventListener('pageshow',resume)
+    return ()=>{active=false;window.removeEventListener('pageshow',resume)}
+  },[])
+  useEffect(()=>{
     if(!api) return
-    const expire=()=>clear(api,'Session ended. Sign in again.')
-    const timer=setTimeout(expire,api.expires-Date.now())
-    window.addEventListener('pagehide',expire)
-    return ()=>{clearTimeout(timer);window.removeEventListener('pagehide',expire)}
+    const timer=setTimeout(()=>clear(api,'Session ended. Sign in again.'),api.expires-Date.now())
+    return ()=>clearTimeout(timer)
   },[api])
 
   async function enter(e:Submit) {
@@ -80,17 +104,10 @@ export default function Account() {
     try {
       const email=String(form.get('email')).trim()
       const data=register?{email,password:checked(form),full_name:form.get('full_name')}:{email,password:form.get('password')}
-      const {access_token:token,user}=await request<{access_token:string;user:User}>(
+      const {remaining}=await request<{remaining:number}>(
         register?'/auth/register':'/auth/login?audience=customer',
-        {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-      if(user.role!=='customer') throw Error('Use a customer account.')
-      const session:Session={
-        ...authenticated(token,()=>clear(session,'Session ended. Sign in again.')),
-        expires:expiry(token),
-        logout:()=>request<void>('/customer/logout',{method:'POST',headers:{Authorization:'Bearer '+token}}),
-      }
-      start(session)
-      await connect(session)
+        {...browser,method:'POST',headers:{...browser.headers,'Content-Type':'application/json'},body:JSON.stringify(data)})
+      await connect(restore(remaining))
     } catch(error) {tell(message(error))}
     finally {lock(false)}
   }
@@ -102,6 +119,7 @@ export default function Account() {
     finally {lock(false)}
   }
 
+  if(checking) return <main role="status">Checking session…</main>
   if(!api) return <main className="login">
     <div className="landscape"><a href="/" className="brand">OKHRENI</a></div>
     <form key={String(register)} onSubmit={enter}>
@@ -254,6 +272,7 @@ function Orders({api}:Props) {
       <h2>{o.order_number}</h2><p>{new Date(o.created_at).toLocaleDateString()} · {o.status.replaceAll('_',' ')}</p>
       {o.items.map(i=><p key={i.product_id}>{i.product_name} × {i.quantity}</p>)}
       <strong>{o.delivery_pending?'Subtotal · delivery charge pending':'Total'} · NPR {o.total_npr.toLocaleString('en-IN')}</strong>
+    <OrderActions order={o} refresh={orders.retry} submitAction={data=>api.send('/orders/'+o.id+'/actions','POST',data)}/>
     </article>)}
     {(page>0 || orders.data.length>10) && <div className="pager">
       <button disabled={!page} onClick={()=>{turn(page-1);orders.retry()}}>Previous</button>

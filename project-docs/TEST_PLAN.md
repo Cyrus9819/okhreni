@@ -6,17 +6,17 @@ These are proposed tests, **not executed results**. Retain sections 1–6 below.
 
 | Scenario | Expected evidence |
 |---|---|
-| R1–R2 · Account and ownership | Verify that guest checkout is unavailable and the backend rejects unauthenticated orders. Register and sign in with a password, save full name, phone and delivery address, sign back in and view previous orders. A different customer cannot read or change these records. Profile edits leave earlier order snapshots intact. |
+| R1–R2 · Accounts and guests | Verify both checkout paths. Check saved address ownership, separate guest access and no automatic account linking. |
 | R3 · Catalogue | Verify all six named categories against R3 including non-sequential IDs. Verify provisional labels, licensed image records and original copy. Authorised edits and archive preserve old order items. |
 | R4 · Extension | At initial allocation show five minutes. Two distinct Yes actions before expiry add ten minutes each to the deadline. Replaying one request must not count as a new confirmation. Selecting “No” releases stock immediately. |
 | R4 · Expiry | Check just before, at and after the five-minute deadline without browser activity. Once expired the stock is available to others and the saved item remains visible and unreserved. A stale client cannot claim it. |
 | R4 · Logout | Use a reservation with more than five minutes remaining. Return within grace and verify the same reservation and remaining time. In a separate case stay logged out for five minutes and verify a single release. Test overlapping expiry, exact return boundary, closure, offline and multi-device races after Q2–Q3. |
 | R4 · Concurrency | Race two customers for one unit, then race expiry, extension, conversion and admin adjustments. At most one allocation succeeds for the unit. No negative quantities, duplicate debits or duplicate releases. Reconcile movements. |
 | R5 · Delivery | Accept submissions from different Nepal locations without guaranteed coverage or fixed-rate claims. Show pending charges distinctly. Block fulfilment until availability and charges are manually confirmed. Verify backend totals and test failed confirmation per Q7. |
-| R6 · Payment gating | Verify disabled eSewa and Khalti options display “Coming soon”. Direct unconfigured requests create no order, payment success or extra deduction. Require recorded COD approval before pilot use. Run original provider cases only in approved test mode. |
-| R7 · Hold | Before 24 hours, including one second before, reject ordinary dispatch through every route. At 24 hours and later require all other conditions and actual dispatch. Browser clock changes do not affect UTC eligibility. |
+| R6 · COD | Reject both disabled wallets. Separate courier evidence, payment verification, gross settlement and refund reconciliation. |
+| R7 · Timing | Test before and at configured eligibility, zero delay, early approval and cancellation blocks. |
 | R7 · Exception | Deny unauthorised or incomplete approvals. Record approving admin, time and reason. Approval alone leaves shipment time empty. Allow eligible early handoff only with approval. An unresolved cancellation blocks both ordinary and exceptional dispatch. |
-| R8 · Cancellation | Accept an in-window request before dispatch. After the window require authorised exceptional approval before dispatch. Resolve the exact boundary under Q5. Race dispatch with a request and retry approval. Verify consistent history and exactly one stock restoration for an approved cancellation. |
+| R8 · Requests | Review at any stage. Race approval with dispatch and verify once-only restoration. Require receipt and inspection before restocking returns. |
 | R8–R9 · After dispatch | Even for early shipment, route subsequent requests to returns. Exercise both return and replacement requests. No arbitrary internal cutoff for an OKHRENI mistake. Review refund and replacement outcomes after Q6. |
 | R10 · Design | Review English text, palette, subtle architectural motifs, touch, keyboard, contrast, focus and reduced motion on storefront and dashboard across all original device sizes. |
 | R11 · Admin | Exercise every dashboard action in R11 with permitted and denied roles, including granting roles. Verify backend denial, order history, stock reasons, audit attribution and no unnecessary sensitive data in logs. |
@@ -55,7 +55,7 @@ Do not treat a successful build as proof that the application works.
 - Manual adjustments require permission and a reason.
 - Inventory movement history is accurate.
 
-### Orders and 24-hour hold
+### Orders and configurable dispatch timing
 - Deadline is calculated from trusted server time.
 - Time is stored timezone-aware in UTC.
 - Dispatch is blocked before eligibility.
@@ -64,7 +64,7 @@ Do not treat a successful build as proof that the application works.
 - `shipped_at` is set only when dispatch is recorded.
 - Invalid status transitions are rejected.
 
-### Payments
+### Future wallet payments (conditional on onboarding)
 - Successful provider verification updates payment once.
 - Failed payment does not mark an order paid.
 - Duplicate callbacks are idempotent.

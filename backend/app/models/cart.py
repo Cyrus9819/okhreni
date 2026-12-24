@@ -14,7 +14,9 @@ class CartItem(Base):
 class Reservation(Base):
     __tablename__ = "reservations"
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    guest_digest: Mapped[str | None] = mapped_column(String(64), unique=True)
+    review_digest: Mapped[str | None] = mapped_column(String(64))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     expires: Mapped[int] = mapped_column(BigInteger)
     grace_until: Mapped[int | None] = mapped_column(BigInteger)
     state: Mapped[str] = mapped_column(String(12))

@@ -13,3 +13,6 @@
   .shopping .purchase { grid-template-columns:1fr }
   .purchase img,.purchase .missing { width:110px }
 }
+.shopping .method { display:flex; gap:10px; align-items:center }
+.shopping .method input { width:auto; accent-color:var(--wine) }
+.shopping .method:has(:disabled) { color:#685750 }

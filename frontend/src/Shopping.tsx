@@ -14,7 +14,7 @@ type Cart = {
 }
 type Props={api:Session; section:string; show:(page:string)=>void; count:(n:number)=>void}
 const money=(value:number)=>'NPR '+value.toLocaleString('en-IN')
-const delivery='Delivery charge pending confirmation. The subtotal excludes delivery. No payment is collected.'
+const delivery='Delivery coverage and fee require confirmation. The subtotal excludes delivery. Pay cash on delivery.'
 
 function Picture({src}:{src:string|null}) {
   const url=imageUrl(src,location.origin)
@@ -65,7 +65,7 @@ export default function Shopping({api,section,show,count}:Props) {
     fail('')
     try {
       const {id:address_id,is_default,...reviewed_address}=address
-      const result=await api.send<Order>('/orders','POST',{reservation_id:cart.reservation_id,address_id,reviewed_address})
+      const result=await api.send<Order>('/orders','POST',{reservation_id:cart.reservation_id,address_id,reviewed_address,payment_method:'cod'})
       setDeadline(0)
       complete(result)
       setCart(undefined)
@@ -75,7 +75,7 @@ export default function Shopping({api,section,show,count}:Props) {
   }
   if(order && section==='Cart') return <section className="panel" role="status">
     <h2>Order received</h2><strong>{order.order_number}</strong>
-    <p>Pending confirmation · Unpaid</p>
+    <p>Pending confirmation · Unpaid · Cash on Delivery</p>
     {order.items.map(i=><p key={i.product_id}>{i.product_name} × {i.quantity} · {money(i.line_total_npr)}</p>)}
     <strong>Subtotal · {money(order.subtotal_npr)}</strong><p>{delivery}</p>
     <button onClick={()=>show('Order history')}>View orders</button>
@@ -154,6 +154,12 @@ function Delivery({api,busy,submit,manage}:{api:Session;busy:boolean;submit:(add
       </select></label>}
     {address && <p>{address.recipient} · {address.phone}<br/>{address.locality}, Ward {address.ward}, {address.municipality}, {address.district}, {address.province}<br/>{address.instructions}</p>}
     <button type="button" className="quiet" disabled={busy} onClick={manage}>Manage addresses</button>
+    <fieldset disabled={busy}>
+      <legend>Payment method</legend>
+      <label className="method"><input type="radio" name="payment" value="cod" required defaultChecked/>Cash on Delivery</label>
+      <label className="method"><input type="radio" disabled name="payment"/>eSewa · Coming Soon</label>
+      <label className="method"><input type="radio" disabled name="payment"/>Khalti · Coming Soon</label>
+    </fieldset>
     <button disabled={busy||!address}>Confirm order</button>
   </form>
 }

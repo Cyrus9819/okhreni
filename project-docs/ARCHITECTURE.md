@@ -115,7 +115,7 @@ Avoid putting all business logic inside route handlers.
 
 ### Checkout
 1. Browser submits product IDs, quantities, customer and address information, and chosen payment method.
-2. Backend requires an authenticated registered customer for private pilot checkout.
+2. Authenticate account checkout or validate a guest review and its private capability.
 3. Backend fetches current product prices and availability from the database.
 4. Backend calculates subtotal, delivery fee, discounts, and total.
 5. Backend atomically reserves stock and creates order/order items in a transaction.

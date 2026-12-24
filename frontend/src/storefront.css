@@ -200,3 +200,12 @@ footer {background:#211513;color:var(--cream);padding-block:54px 22px;font-size:
   .wordmark { font-size:1rem;gap:4px }
   .wordmark svg { width:24px }
 }
+.guest-order section,.guest-order form:not([hidden]),.guest-order aside { display:grid;gap:18px;margin-top:24px;padding:clamp(14px,3vw,30px);border:1px solid var(--line);border-radius:6px }
+.guest-order label { display:grid;gap:6px }
+.guest-order input { background:white;border:1px solid var(--line);padding:12px;min-width:0 }
+.guest-order fieldset { padding:16px;border:1px solid var(--line);min-width:0 }
+.guest-order fieldset label { display:flex;gap:8px;padding:6px 0 }
+.guest-order input[type=radio] { width:auto;accent-color:var(--wine) }
+.guest-order code { user-select:all;color:var(--wine);word-break:break-all }
+.guest-fields { display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)) }
+.guest-order button:disabled { opacity:.65 }

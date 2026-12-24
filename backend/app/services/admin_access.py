@@ -1,4 +1,5 @@
 import hmac
+from jose import jwt, JWTError
 import time
 from hashlib import sha256
 from secrets import token_urlsafe
@@ -19,7 +20,13 @@ DUMMY_HASH = hash_password(token_urlsafe(32))
 
 
 def fingerprint(token: str) -> str:
-    return sha256(token.encode()).hexdigest()
+    # Renewals retain the signed session ID. This is only a digest lookup,
+    # never authentication: current_user verifies signature and expiry first.
+    try:
+        sid = jwt.get_unverified_claims(token).get("jti")
+    except JWTError:
+        sid = None
+    return sha256((sid or token).encode()).hexdigest()
 
 
 WINDOW_SECONDS = 60

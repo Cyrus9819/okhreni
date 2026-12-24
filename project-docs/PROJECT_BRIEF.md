@@ -1,6 +1,6 @@
 # OKHRENI — Project Brief
 
-Read this initial brief with the [approved scope](REQUIREMENTS.md). The internal hold remains mandatory by default with recorded authorised exceptions. Password accounts, timed reservations, manual delivery confirmation, cancellations, returns, replacements and role administration now form part of the target. The [register](DECISIONS_AND_OPEN_QUESTIONS.md) distinguishes open choices from approvals.
+Read this initial brief with the [approved scope](REQUIREMENTS.md). Dispatch timing is configurable with recorded authorised exceptions. Password accounts, timed reservations, manual delivery confirmation, cancellations, returns, replacements and role administration now form part of the target. The [register](DECISIONS_AND_OPEN_QUESTIONS.md) distinguishes open choices from approvals.
 
 ## 1. Product vision
 
@@ -15,7 +15,7 @@ The quality bar is a modern specialist fitness e-commerce experience. GORNATION 
 - Currency: Nepalese rupees (NPR).
 - Product category: calisthenics and bodyweight-training equipment.
 - Products are ready stock before customers order.
-- The business intends to hold an order for an internal 24-hour period before it becomes eligible for dispatch.
+- Dispatch timing is configurable. Early approval requires an administrator, timestamp and reason.
 - The internal hold is an operational rule. Customer-facing messages must remain truthful about order and shipment status and must not misstate customer rights or applicable policy.
 - The owner will manage fulfilment and shipment updates through the admin dashboard initially unless a courier integration is later confirmed.
 

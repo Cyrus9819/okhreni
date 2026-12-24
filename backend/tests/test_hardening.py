@@ -36,10 +36,16 @@ def test_ordinary_migration_path(monkeypatch, caplog, capsys):
     raw = url.render_as_string(hide_password=False)
     monkeypatch.setattr(settings, "database_url", raw)
     cfg = config()
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0007_cart_merge"]
+    assert ScriptDirectory.from_config(cfg).get_heads() == ["0010_guest_events"]
     command.upgrade(cfg, "head", sql=True)
     sql = cfg.output_buffer.getvalue()
-    assert "ADD COLUMN revision" in sql and "DROP " not in sql
+    for table in ("orders", "reservations"):
+        statement = f"ALTER TABLE {table} ALTER COLUMN user_id DROP NOT NULL;"
+        assert sql.count(statement) == 1
+        sql = sql.replace(statement, "")
+    guest_actor = "ALTER TABLE order_events ALTER COLUMN actor_id DROP NOT NULL;"
+    assert sql.count(guest_actor) == 1 and "ck_guest_event" in sql
+    assert "ADD COLUMN revision" in sql and "DROP " not in sql.replace(guest_actor, "")
     memory = sa.create_engine("sqlite://")
     seen = []
 

@@ -35,7 +35,7 @@ parsed SQLAlchemy URL directly to the engine. Never log the URL. No startup seed
   digest. `login_buckets` stores pseudonymous counters. No old account is granted access
   automatically. Old admin JWTs stop working. Changes affect **all** existing routes
   using the shared admin dependency, including legacy order administration.
-- Revisions 0002 through 0007 are forward-only. Downgrade refuses to discard audit records, grants or
+- Revisions 0002 through 0010 are forward-only. Downgrade refuses to discard audit records, grants or
   archive information. Use a reviewed forward fix or coordinated restoration from
   backup. Running an older application over these tables would bypass access checks.
 
@@ -47,7 +47,7 @@ is separate. The demo product seed is development-only and no longer creates an 
 Before upgrading, capture an access-controlled database backup with roles and
 grants available for recovery. Restore it to an isolated target and verify
 the starting revision, row counts, product IDs, prices, stock and category links.
-Keep writes paused until `alembic current` reports 0007_cart_merge and
+Keep writes paused until `alembic current` reports 0010_guest_events and
 public visibility, revision values and protected route checks succeed. If the
 upgrade fails, keep old and new workers stopped, check the actual revision and
 transaction outcome and review a forward fix. If restoration is necessary,
@@ -81,7 +81,7 @@ Every worker must use the same value. The validator rejects short, repetitive,
 low-diversity and common placeholder values. Validation cannot prove randomness.
 Coordinated key rotation invalidates existing JWTs and changes throttle keys.
 Configure explicit trusted browser origins in `CORS_ORIGINS`.
-Keep keys out of Vite variables. Configure `ADMIN_TOKEN_MINUTES` (1–60, default 15).
+Keep keys out of Vite variables. Admin inactivity expiry is fixed at 10 minutes.
 Serve over HTTPS. The API uses the ASGI peer address and ignores raw forwarded
 headers. Start Uvicorn with `--no-proxy-headers` for direct traffic, or set
 `FORWARDED_ALLOW_IPS` to the empty string in its process environment. Uvicorn
@@ -119,8 +119,7 @@ Never restore session digests or disable the triggers during routine account wor
 ## Using the dashboard
 
 After [provisioning](#operator-access), open `/admin` on the storefront origin
-and sign in with the provisioned email and password. Reloading clears the
-in-memory session. Sign out to revoke it on the server. Expiry clears the
+and sign in with the provisioned email and password. Reloading restores a valid session without extending it. Sign out to revoke it on the server. Expiry clears the
 editor, including unsaved work. Revocation is detected on the next request.
 
 Search by product name, filter by category or status and page through results.
@@ -141,7 +140,7 @@ saved record before retrying.
 
 Use only owner-approved, properly licensed photographs intended for public
 distribution. Choosing a photo sends the raw bytes to `POST /api/admin/media`
-with the admin bearer token and `image/jpeg`, `image/png` or `image/webp`
+with the admin cookie and session header and `image/jpeg`, `image/png` or `image/webp`
 as Content-Type. No multipart wrapper or filename is required. Maximum input
 and processed size is 5 MiB. Single frame only, up to 16 million pixels.
 The API decodes, applies orientation and encodes fresh WebP pixels without
@@ -177,22 +176,24 @@ manual cleanup. Route older approved media paths separately if needed.
 
 ## Dashboard authentication
 
-1. Submit JSON `email` and `password` to `POST /api/auth/login`. The existing response
-   contains `access_token`, `token_type` and the user profile. Require an admin profile
-   for the dashboard. Invalid credentials, disabled identities and unprovisioned admins
-   return the same 401. The existing public registration route grants no admin role.
-2. Keep the short-lived JWT in memory. Send `Authorization: Bearer <token>` and no
-   cookies. Use `GET /api/auth/me` for the current profile. Every privileged request
-   verifies the signature, expiry, active identity, role and current admin token digest.
-   A new login replaces the previous admin session. No refresh token is issued.
-3. Call `POST /api/auth/logout` with the admin bearer token. Success returns 204.
-   Clear browser state on logout or 401. Customers cannot invoke this admin logout.
-   Revocation applies to subsequent requests. Already executing requests may finish.
+1. Submit JSON email and password to `POST /api/auth/login?audience=admin`.
+   Include credentials and the `X-Admin-Session: 1` header on all dashboard calls.
+   The browser receives a host-only HttpOnly SameSite=Strict cookie scoped to
+   `/api`, Secure in production. Keep UI and API on the same site, allow only
+   trusted explicit origins and use HTTPS. The response gives remaining seconds.
+2. GET `/api/auth/admin-session` checks the deadline. POST to the same path
+   on trusted user interaction renews a valid signed token for 600 seconds.
+   The session identifier stays fixed across renewals. The grant stores its
+   digest. Every privileged request checks signature, expiry, identity and grant.
+   A fresh login replaces the prior grant. Legacy bearer clients must log in
+   again after 10 minutes. Existing admin sessions require a fresh login on upgrade.
+3. POST `/api/auth/logout` revokes the grant and clears the cookie. Already
+   executing requests may finish. A failed logout requires retrying.
 
-Admin and auth responses use no-store. Explicit bearer headers avoid ambient cookie
-authentication and its CSRF risk. XSS can still obtain in-memory tokens. Use a strict
-dashboard CSP and prevent token logging at proxies. Do not use the inactive legacy UI's
-local-storage token helpers. Shared login reserves capacity before bcrypt
+Admin and auth responses use no-store. The required custom header and explicit
+origin checks protect cookie requests from cross-site forms. Injected scripts
+could still act as the user. Use a strict CSP and redact credentials at proxies.
+Shared login reserves capacity before bcrypt
 using atomic counters in fixed one-minute windows. Each IP has 30 slots and
 each normalized email has eight. Success refunds both in the transaction that
 issues the session. Failures and interrupted attempts retain their slots until
